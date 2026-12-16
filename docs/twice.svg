@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title description">
+  <title id="title">Twice · Double pinch on the Amazfit Active 2 Round</title>
+  <desc id="description">Timing concept. Two fingertip contacts about 300 milliseconds apart produce one count on a watch with its screen already on. The trace is illustrative.</desc>
+  <defs>
+    <radialGradient id="back" cx="80%" cy="40%" r="78%">
+      <stop stop-color="#193d3c"/>
+      <stop offset=".58" stop-color="#101e21"/>
+      <stop offset="1" stop-color="#0a1013"/>
+    </radialGradient>
+    <linearGradient id="strap">
+      <stop stop-color="#06090a"/>
+      <stop offset=".04" stop-color="#353b3e"/>
+      <stop offset=".12" stop-color="#232729"/>
+      <stop offset=".8" stop-color="#161a1c"/>
+      <stop offset=".97" stop-color="#242a2b"/>
+      <stop offset="1" stop-color="#050708"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".95" y2=".45">
+      <stop stop-color="#414d50"/>
+      <stop offset=".11" stop-color="#e2ebea"/>
+      <stop offset=".21" stop-color="#697579"/>
+      <stop offset=".42" stop-color="#21272a"/>
+      <stop offset=".61" stop-color="#9da8ac"/>
+      <stop offset=".78" stop-color="#313739"/>
+      <stop offset=".93" stop-color="#e0e6e5"/>
+      <stop offset="1" stop-color="#6e797d"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".2" y1="0" x2=".82" y2="1">
+      <stop stop-color="#e8f3f0"/>
+      <stop offset=".12" stop-color="#859398"/>
+      <stop offset=".32" stop-color="#293337"/>
+      <stop offset=".64" stop-color="#596369"/>
+      <stop offset=".89" stop-color="#c1cdcf"/>
+      <stop offset="1" stop-color="#454d4e"/>
+    </linearGradient>
+    <linearGradient id="key" x2="0" y2="1">
+      <stop stop-color="#596466"/>
+      <stop offset=".16" stop-color="#c6cdcf"/>
+      <stop offset=".6" stop-color="#535d60"/>
+      <stop offset=".9" stop-color="#181f21"/>
+      <stop offset="1" stop-color="#7a8789"/>
+    </linearGradient>
+    <linearGradient id="signal">
+      <stop stop-color="#64ffe2" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#64ffe2"/>
+      <stop offset=".76" stop-color="#64ffe2"/>
+      <stop offset="1" stop-color="#64ffe2" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="ticks" width="16" height="12" patternUnits="userSpaceOnUse">
+      <path d="M1 0v7" stroke="#799093" stroke-width="1.4"/>
+    </pattern>
+    <g id="button">
+      <rect x="173" y="-23" width="20" height="46" rx="6" fill="#070a0a"/>
+      <rect x="178" y="-20" width="17" height="40" rx="5" fill="url(#key)"/>
+      <path d="M192 -15v30" fill="none" stroke="#030607" opacity=".55"/>
+    </g>
+    <g id="lugs">
+      <path d="M-88 -151l-16 -48q-3 -7 -12 -6l-10 2 -17 96M88 -151l16 -48q3 -7 12 -6l10 2 17 96" fill="url(#steel)"/>
+      <path d="M-111 -202l-12 60M111 -202l12 60" fill="none" stroke="#303839" stroke-width="3"/>
+    </g>
+  </defs>
+  <rect width="1200" height="440" rx="26" fill="url(#back)"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="69" y="70" font-size="20" font-weight="600" letter-spacing="3" fill="#a2c1bf">AMAZFIT ACTIVE 2 ROUND</text>
+    <text x="61" y="193" font-size="126" font-weight="700" letter-spacing="-7" fill="#f4faf9">Twice</text>
+    <g fill="#64ffe2">
+      <circle cx="400" cy="180" r="12"/>
+      <circle cx="436" cy="180" r="12"/>
+    </g>
+    <text x="68" y="243" font-size="30" fill="#c6d8d8">Double pinch timing</text>
+    <g transform="translate(0 352)">
+      <path d="M185 -54v-12h88m116 0h88v12" fill="none" stroke="#608783" stroke-width="1.5"/>
+      <text x="331" y="-58" font-size="23" font-weight="500" fill="#8cfce2" text-anchor="middle">~300 ms</text>
+      <rect x="65" y="36" width="590" height="10" fill="url(#ticks)" opacity=".62"/>
+      <path d="M65 0 H142q7 0 11 -5l5 -5 10 21 8 -21 9 -33 12 70 12 -39 10 18 9 -8 9 2
+               H434q7 0 11 -5l5 -5 10 21 8 -21 9 -33 12 70 12 -39 10 18 9 -8 9 2 H670"
+            stroke="url(#signal)" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" fill="none"/>
+      <g fill="#b9fff0">
+        <circle cx="185" cy="-43" r="5"/>
+        <circle cx="477" cy="-43" r="5"/>
+      </g>
+    </g>
+    <g transform="translate(925 220)">
+      <rect x="-105" y="-220" width="210" height="440" fill="url(#strap)"/>
+      <path d="M-94 -220v440 M94 -220v440" stroke="#747a78" stroke-width="2" stroke-dasharray="6 6" opacity=".65"/>
+      <use href="#lugs"/>
+      <use href="#lugs" transform="scale(1 -1)"/>
+      <use href="#button" transform="rotate(-27)"/>
+      <use href="#button" transform="rotate(27)"/>
+      <circle r="186" fill="url(#steel)" stroke="#090e0f" stroke-width="2"/>
+      <circle r="181" fill="url(#rim)" stroke="#364041" stroke-width="1.5"/>
+      <circle r="175" fill="#101314" stroke="#090d0f" stroke-width="3"/>
+      <circle r="170" fill="none" stroke="#879499" stroke-width="4" stroke-dasharray="1.3 16.5024" opacity=".68"/>
+      <circle r="163" fill="#010203" stroke="#30393a"/>
+      <g text-anchor="middle">
+        <circle cy="-103" r="22" fill="#64ffe2"/>
+        <path d="M-10 -103l7 7 14 -15" fill="none" stroke="#03332b" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.5"/>
+        <text x="-4" y="30" font-size="120" font-weight="500" letter-spacing="-5" fill="#f4faf9">01</text>
+        <text y="66" font-size="24" fill="#a0bbb8">Double pinch</text>
+        <rect x="-57" y="87" width="114" height="45" rx="23" fill="#18312d"/>
+        <text y="117" font-size="23" font-weight="500" fill="#77f9db">Stop</text>
+      </g>
+    </g>
+  </g>
+</svg>
