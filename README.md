@@ -25,7 +25,7 @@ The watch keeps only the current trial in memory. Starting a new trial clears th
 <details>
 <summary><strong>Build and install with Zepp</strong></summary>
 
-Use Node.js 22.15 or newer and npm. The [Zeus CLI](https://docs.zepp.com/docs/guides/tools/cli/) is the only direct development dependency. The watch app has no runtime packages.
+Use Node.js 22.15 or newer and npm. The [Zeus CLI](https://docs.zepp.com/docs/guides/tools/cli/) compiles the app. The QR tool runs on the computer. The watch app has no runtime packages.
 
 ```sh
 npm ci --ignore-scripts
@@ -33,13 +33,23 @@ npm test
 npm run build
 ```
 
-The build writes a multi-model `.zab` to `dist/`. The app ID is for local testing. To install a preview, connect the phone and computer to the same network and run the command below. Zeus may open a sign-in page, even for a local preview.
+The build writes a multi-model `.zab` to `dist/`. The app ID is for local testing.
+
+**Android over USB** · Connect one authorized phone with USB debugging enabled. With `adb` and `unzip` on your path, run the command below. If needed, set the `ADB` environment variable to the full path of the executable.
+
+```sh
+npm run preview:usb
+```
+
+This builds Twice and serves only the watch package over a temporary USB connection. The server listens on the computer's loopback address. It stops after one hour or when you press Ctrl+C. This route is experimental. A successful file transfer still needs an install check in Zepp.
+
+**Wi-Fi** · Connect the phone and computer to the same network. Zeus may open a sign-in page, even for a local preview.
 
 ```sh
 npm run preview
 ```
 
-Select the matching Active 2 Round or Active 2 NFC (Round). In the paired phone's [Zepp Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/), choose **Scan** and scan the terminal QR. Keep the command running until installation finishes. If Developer Mode is hidden, tap the Zepp logo seven times under **Profile → Settings → About**.
+**On the phone** · If prompted, choose the matching Active 2 Round or Active 2 NFC (Round). In [Zepp Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/), choose **Scan** and scan the terminal QR. Keep the command running until installation finishes. If Developer Mode is hidden, tap the Zepp logo seven times under **Profile → Settings → About**.
 
 </details>
 

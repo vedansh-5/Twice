@@ -7,9 +7,11 @@
   "scripts": {
     "test": "node --test",
     "build": "zeus build",
-    "preview": "zeus preview --local"
+    "preview": "zeus preview --local",
+    "preview:usb": "npm run build && node scripts/preview-usb.mjs"
   },
   "devDependencies": {
-    "@zeppos/zeus-cli": "1.10.3"
+    "@zeppos/zeus-cli": "1.10.3",
+    "qrcode-terminal": "0.12.0"
   }
 }
