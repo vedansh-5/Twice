@@ -1,12 +1,14 @@
 import { createWidget, widget, prop, align } from '@zos/ui'
 import { Accelerometer, Screen, checkSensor, FREQ_MODE_LOW } from '@zos/sensor'
 import { setPageBrightTime, resetPageBrightTime } from '@zos/display'
-import { Detector } from '../lib/detector.js'
+import { Detector, MIN_PAIR_MS, MAX_PAIR_MS } from '../lib/detector.js'
 
 const MINT = 0x64ffe2
 const WHITE = 0xf4faf9
 const MUTED = 0xa1b9b9
 const DURATION = 10000
+const RETRY_AFTER = 2000
+const WINDOW = MIN_PAIR_MS + '-' + MAX_PAIR_MS + ' ms'
 
 function label(y, h, text_size, color, text = '', x = 0, w = 466, align_h = align.CENTER_H) {
   return createWidget(widget.TEXT, {
@@ -33,9 +35,11 @@ function buildTrial() {
   let active = false
   let reading = false
   let sensorError = false
+  let retried = false
+  let events = 0
   let sensor, screen, detector, clock, flash
   let sampleListener, screenListener
-  let started, elapsed = 0, count = 0, interval = 0
+  let started, count = 0, interval = 0
 
   const dial = {
     x: 7, y: 7, w: 452, h: 452, radius: 226, line_width: 6,
@@ -45,7 +49,7 @@ function buildTrial() {
   const ring = createWidget(widget.ARC, { ...dial, color: MINT })
   const title = label(28, 48, 31, MINT, 'Twice')
   const total = label(68, 144, 124, WHITE, '00')
-  const hint = label(209, 46, 30, MUTED, 'Double pinches')
+  const hint = label(209, 46, 30, MUTED, WINDOW + ' apart')
   const live = label(277, 54, 28, MUTED)
   const summary = label(78, 50, 32, WHITE)
   const tips = [133, 178, 223, 268].map(y => label(y, 45, 28, WHITE))
@@ -64,11 +68,6 @@ function buildTrial() {
   }, true)
   showTimer(false)
   showDetails(false)
-
-  function rate(duration = elapsed) {
-    if (!detector || detector.samples < 2 || duration <= 0) return 0
-    return Math.round(1000 * (detector.samples - 1) / duration)
-  }
 
   function showTimer(visible) {
     track.setProperty(prop.VISIBLE, visible)
@@ -94,15 +93,15 @@ function buildTrial() {
     if (!measured) {
       summary.setProperty(prop.TEXT, detector ? 'No samples' : 'Wait for Ready')
       const lines = detector
-        ? ['No motion readings', 'received in Low mode.', 'Rate and peak are', 'unavailable.']
-        : ['On your watch hand,', 'touch thumb to index', 'twice, 150 ms apart.', 'Keep your wrist still.']
+        ? [events ? 'Invalid readings' : 'No sensor events', 'in Low mode.', 'Rate and peak are', 'unavailable.']
+        : ['On your watch hand,', 'touch thumb to index', 'twice, ' + WINDOW + ' apart.', 'Keep your wrist still.']
       tips.forEach((tip, i) => tip.setProperty(prop.TEXT, lines[i]))
       return
     }
     const flow = detector.bursts ? 'Bursts' : detector.hasGaps ? 'Gaps' : 'Low'
     summary.setProperty(prop.TEXT, count + (count === 1 ? ' pair' : ' pairs') + '   ' + flow)
     const values = [
-      rate() + ' Hz', detector.longestGap + ' ms',
+      detector.rateHz + ' Hz', detector.longestGap + ' ms',
       Math.round(Math.sqrt(detector.peakSquared)) + ' cm/s²',
       interval ? interval + ' ms' : 'None'
     ]
@@ -111,6 +110,7 @@ function buildTrial() {
 
   function onSample() {
     if (!active || sensorError) return
+    events++
     const now = Date.now()
     // Ignore late readings. The clock owns expiry, outside the motion callback.
     if (now - started >= DURATION) return
@@ -142,27 +142,50 @@ function buildTrial() {
     const receiving = detector.receiving(now)
     if (flash == null) {
       let status = 'Ready'
-      if (!detector.samples) status = 'Waiting for sensor'
+      if (!detector.samples) status = retried ? 'Retrying sensor' : 'Waiting for sensor'
       else if (!receiving) status = 'Sensor paused'
       else if (now < detector.armedAt) status = 'Hold still'
       else if (detector.slow(now)) status = 'Slow samples'
       hint.setProperty(prop.TEXT, status)
     }
-    const hz = receiving && detector.samples > 1 ? '   ' + rate(now - started) + ' Hz' : ''
+    const hz = receiving && detector.samples > 1 ? '   ' + detector.rateHz + ' Hz' : ''
     live.setProperty(prop.TEXT, 'Low' + hz)
+  }
+
+  function listen() {
+    const listener = () => {
+      if (sampleListener === listener) onSample()
+    }
+    sampleListener = listener
+    sensor.onChange(listener)
   }
 
   function tick() {
     clock = null
     if (!active) return
     const now = Date.now()
-    elapsed = now - started
+    const elapsed = now - started
     if (sensorError || elapsed >= DURATION || elapsed < 0) return stop()
+    if (!detector.samples && elapsed >= RETRY_AFTER) {
+      if (elapsed >= RETRY_AFTER * 2) return stop()
+      if (!retried) {
+        // Reattach once outside the callback. Avoid cycling the sensor or
+        // extending the trial when a device delivers no usable events.
+        retried = true
+        try {
+          sensor.offChange(sampleListener)
+          listen()
+        } catch (error) {
+          sensorError = true
+          return stop()
+        }
+      }
+    }
     const left = Math.ceil((DURATION - elapsed) / 1000)
     title.setProperty(prop.TEXT, left + 's left')
     ring.setProperty(prop.MORE, { end_angle: -90 + 360 * left / (DURATION / 1000) })
     updateStatus(now)
-    clock = setTimeout(tick, Math.min(1000, DURATION - elapsed))
+    clock = setTimeout(tick, Math.min(1000 - elapsed % 1000, DURATION - elapsed))
   }
 
   function start() {
@@ -171,12 +194,12 @@ function buildTrial() {
         hint.setProperty(prop.TEXT, 'Sensor unavailable')
         return
       }
-      sensor = new Accelerometer()
-      screen = new Screen()
+      if (!sensor) sensor = new Accelerometer()
+      if (!screen) screen = new Screen()
       detector = new Detector()
-      sensor.setFreqMode(FREQ_MODE_LOW)
       sensorError = false
-      count = interval = elapsed = 0
+      retried = false
+      count = interval = events = 0
       started = Date.now()
       active = true
       // A queued event can outlive its trial. Never read from a later trial.
@@ -185,11 +208,9 @@ function buildTrial() {
         if (!active || detector !== run) return
         if ((status == null ? screen.getStatus() : status) === 2) stop()
       }
-      sampleListener = () => {
-        if (detector === run) onSample()
-      }
       screen.onChange(screenListener)
-      sensor.onChange(sampleListener)
+      listen()
+      sensor.setFreqMode(FREQ_MODE_LOW)
       setPageBrightTime({ brightTime: DURATION + 1000 })
       sensor.start()
       details.show(false)
@@ -215,7 +236,6 @@ function buildTrial() {
   function stop(leaving = false) {
     if (!active) return
     active = false
-    elapsed = Date.now() - started
     if (clock != null) clearTimeout(clock)
     if (flash != null) clearTimeout(flash)
     clock = flash = null

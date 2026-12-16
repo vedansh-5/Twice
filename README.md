@@ -1,7 +1,7 @@
-![Twice. An example of two pinches about 150 ms apart and one count on an awake watch.](docs/twice.svg)
+![Twice. An example of two pinches 120–200 ms apart and one count on an awake watch.](docs/twice.svg)
 
 > [!WARNING]
-> **Experimental. Avoid watch version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown. Version `0.1.3` limits diagnostics to ten seconds in Low mode. Stop testing if the watch restarts.
+> **Experimental. Avoid watch version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown. Version `0.1.4` limits diagnostics to ten seconds in Low mode. Stop testing if the watch restarts.
 
 **Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. The aim is to count two quick thumb-to-index contacts on the watch hand as one pair. The illustration uses example data.
 
@@ -9,7 +9,7 @@
 
 ## On the phone
 
-Search for **Twice** in the Android app drawer. Tap the dial twice to practice the 150 ms rhythm. The result measures the time between screen touches. **Open Zepp** launches Zepp. Wrist sensing runs in the separate watch Mini Program, which you start on the watch.
+Search for **Twice** in the Android app drawer. Tap the dial twice. **In range** covers 120 through 200 ms, including both endpoints. Outside the range, the dial shows how far the interval missed the nearest edge. The result measures the time between screen touches. **Open Zepp** launches Zepp. Wrist sensing runs in the separate watch Mini Program, which you start on the watch.
 
 The [Android companion](android/) requests no permissions, stores no readings and runs no background service. It does not receive watch results or control the watch. The two apps can be removed separately. Use Android's App info for the phone app and **Zepp → Device → General → Developer Mode → Mini Program** for the watch preview.
 
@@ -17,17 +17,19 @@ The [Android companion](android/) requests no permissions, stores no readings an
 
 - **Installation** worked through Zepp on a paired Android phone.
 - **Shutdown** exposed two problems in local tests. A zero-count trial could pass a missing ID to [`clearTimeout`](https://docs.zepp.com/docs/reference/device-app-api/newAPI/global/clearTimeout/). A late sensor reading could stop its own sensor. The page now cancels only pending timers and lets the countdown handle expiry. The watch logs supplied no crash trace. The cause of the reboots remains unconfirmed.
-- **One Low trial** on watch version `0.1.2` reported 25 Hz, a 491 ms maximum gap, zero peak and zero pairs. The previous code restarted its 500 ms warm-up after every gap over 240 ms and only recorded peaks while armed. Zero peak was inconclusive.
+- **Watch results** were mixed. One Low trial in `0.1.3` counted one estimated 120 ms pair, with grouped readings at 24 Hz, a 493 ms maximum gap and a peak change of 1,108 cm/s². A separate trial received no usable readings. The peak covers the whole run. A single match cannot establish recognition accuracy or latency.
 
 ## Trial diagnostics
 
 ![Software preview of the starting screen, the gesture guide and example results.](docs/screens.svg)
 
-The illustrations use simulated data. A ring shows the time left. **Waiting for sensor** means no valid reading has arrived. **Slow samples** means delivery is too sparse for reliable timing. **Sensor paused** means no reading has arrived for over 700 ms. **Stats** replaces the guide after a trial. Late readings from a previous run are ignored. A sensor read failure ends the trial on the next timer tick.
+The illustrations use simulated data. The watch listens for up to ten seconds in Low mode. If no usable reading arrives within two seconds, it registers the listener again once. If there is still no data after four seconds, the run stops. **Stats** distinguishes a silent sensor from invalid readings.
+
+**Ready** means recent motion readings are available. **Slow samples** signals sparse delivery. **Sensor paused** means no reading has arrived for over 700 ms. A read error ends the trial on the next timer tick.
 
 | Stats | Meaning |
 | --- | --- |
-| Hz | Approximate accelerometer callbacks per second during the trial |
+| Hz | Estimated readings per second from the active stream or recent groups |
 | Max gap | Longest pause between callbacks |
 | Peak | Largest change in acceleration between successive readings, including warm-up and gaps, in cm/s² |
 | Last pair | Time between the two detected movements. A leading `~` means estimated timing |
@@ -80,9 +82,9 @@ Even with [`device:os.bg_service`](https://docs.zepp.com/docs/guides/framework/d
 <details>
 <summary><strong>How detection works and what to measure</strong></summary>
 
-The [detector](lib/detector.js) compares adjacent three-axis readings to remove steady gravity. It looks for two impulses 100–210 ms apart with a quiet stretch between them. The [watch page](page/index.js) updates the count on the second impulse. A short cooldown suppresses repeats. These thresholds are starting estimates. The [tests](test/) use synthetic movement and simulated device events.
+The [detector](lib/detector.js) compares adjacent three-axis readings to remove steady gravity. It looks for two impulses 120–200 ms apart with a quiet stretch between them. Both endpoints count. The [watch page](page/index.js) updates the count on the second impulse. A short cooldown suppresses repeats. These thresholds are starting estimates. The [tests](test/) use synthetic movement and simulated device events.
 
-**Why sampling matters** · A steady 25 Hz stream takes a reading every 40 ms. A 150 ms pair can appear 120 or 160 ms apart. In a [synthetic test](test/detector.test.js), two 20 ms pulses were both sampled at only 10 of 40 starting offsets. This illustrates timing loss. Actual pinch durations and recognition rates are unknown.
+**Why sampling matters** · A steady 25 Hz stream takes a reading every 40 ms. A 150 ms pair can appear 120 or 160 ms apart. Five sample periods are 200 ms, which is why the upper edge includes that interval. In a [synthetic test](test/detector.test.js), two 20 ms pulses were both sampled at only 10 of 40 starting offsets. This illustrates timing loss. Actual pinch durations and recognition rates are unknown.
 
 **Gaps and bursts** · A gap over 240 ms clears any pending pair. Warm-up runs once. The [accelerometer API](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/Accelerometer/) documents three axes without per-reading timestamps. The detector uses arrival times for a live stream. If two successive groups of at least six readings arrive within 60 ms each, with similar average rates, the detector estimates spacing within a group. Stats labels this pattern **Bursts**. Delivery delays still affect response time. The measured 491 ms gap alone does not establish that the watch uses batches.
 

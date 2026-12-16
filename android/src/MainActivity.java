@@ -86,7 +86,7 @@ public final class MainActivity extends Activity {
         pad = new Pad();
         number = text("", 68, WHITE, true);
         number.setAutoSizeTextTypeUniformWithConfiguration(24, 68, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
-        number.setSingleLine(true);
+        number.setMaxLines(1);
         pad.addView(number, -1, dp(88));
         unit = text("", 16, MUTED, false);
         pad.addView(unit);
@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
         prompt = text("", 23, WHITE, true);
         prompt.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(body, prompt, 18);
-        add(body, text("Aim for " + Rhythm.TARGET_MS + " ms between taps.", 16, MUTED, false), 6);
+        add(body, text("Aim for " + Rhythm.RANGE + " ms between taps.", 16, MUTED, false), 6);
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -133,10 +133,10 @@ public final class MainActivity extends Activity {
     private void resetPad() {
         rhythm.reset();
         pad.removeCallbacks(expire);
-        number.setText(String.valueOf(Rhythm.TARGET_MS));
-        unit.setText("ms target");
+        number.setText(Rhythm.RANGE);
+        unit.setText("ms range");
         prompt.setText("Tap the circle twice");
-        pad.setContentDescription("Practice a pair of taps, " + Rhythm.TARGET_MS + " milliseconds apart");
+        pad.setContentDescription("Practice a pair of taps, " + Rhythm.MIN_MS + " to " + Rhythm.MAX_MS + " milliseconds apart");
     }
 
     private void tap() {
@@ -151,9 +151,7 @@ public final class MainActivity extends Activity {
             pad.postDelayed(expire, Rhythm.TIMEOUT_MS);
             return;
         }
-        long delta = gap - Rhythm.TARGET_MS;
-        String feedback = delta == 0 ? "Right on target" :
-                Math.abs(delta) + (delta < 0 ? " ms early" : " ms late");
+        String feedback = Rhythm.feedback(gap);
         number.setText(String.valueOf(gap));
         unit.setText("ms between taps");
         prompt.setText(feedback);
