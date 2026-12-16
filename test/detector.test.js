@@ -16,6 +16,27 @@ function replay(impulses, step = 20) {
 
 const tap = [150, 0, 981]
 
+// Move the contacts through every millisecond of one sampling period.
+// Count what the sensor can see separately from what the detector reports.
+function sampledPairs(period, width) {
+  let observed = 0
+  let detected = 0
+  for (let offset = 0; offset < period; offset++) {
+    const readings = {}
+    let seen = 0
+    for (const start of [1000 + offset, 1300 + offset]) {
+      const first = Math.ceil(start / period) * period
+      if (first < start + width) seen++
+      for (let t = first; t < start + width; t += period) readings[t] = tap
+    }
+    if (seen === 2) observed++
+    const pairs = replay(readings, period)
+    assert.ok(pairs.length <= 1, 'Duplicate match at offset ' + offset)
+    detected += pairs.length
+  }
+  return { observed, detected }
+}
+
 test('reports the interval on the second impulse without waiting for a third', () => {
   assert.deepEqual(replay({ 600: tap, 900: tap }), [[900, 300]])
 })
@@ -25,6 +46,17 @@ test('uses elapsed time and all three axes at different callback rates', () => {
   for (const step of [10, 20, 50, 100]) {
     assert.deepEqual(replay(impulses, step), [[900, 300]])
   }
+})
+
+test('a single captured pulse cannot count as a pair when the other falls between samples', () => {
+  // Each 20 ms pulse is half a sample period at 25 Hz. The 300 ms gap shifts
+  // the second pulse by exactly half a period, so only one is observed.
+  assert.deepEqual(sampledPairs(40, 20), { observed: 0, detected: 0 })
+})
+
+test('recognizes both pulses across sampling offsets when each lasts a full period', () => {
+  assert.deepEqual(sampledPairs(40, 40), { observed: 40, detected: 40 })
+  assert.deepEqual(sampledPairs(20, 20), { observed: 20, detected: 20 })
 })
 
 test('ignores a single touch, a rebound and a late second touch', () => {

@@ -69,6 +69,8 @@ Even with [`device:os.bg_service`](https://docs.zepp.com/docs/guides/framework/d
 
 The [detector](lib/detector.js) compares adjacent three-axis readings to remove steady gravity. It looks for two impulses 160–480 ms apart with a quiet stretch between them. The [watch page](page/index.js) updates the count on the second impulse. A short cooldown suppresses repeats. These thresholds are starting estimates. The [tests](test/) use synthetic movement and simulated device events.
 
+**Why sampling matters** · In a [timing test](test/detector.test.js), two 20 ms pulses start 300 ms apart. At a steady 25 Hz, readings are 40 ms apart. At every tested starting offset, one pulse falls between readings. At 50 Hz both pulses are visible at all offsets. These are idealized inputs. The actual watch rates and pinch durations are unknown.
+
 | Measure | How to check it |
 | --- | --- |
 | Recognition ≥95% | After tuning, score fresh attempts across sessions. Count a hit only when one intended pair gives one response. |
