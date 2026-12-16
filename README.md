@@ -1,7 +1,7 @@
 ![Twice. An example of two pinches 120–200 ms apart and one count on an awake watch.](docs/twice.svg)
 
 > [!WARNING]
-> **Experimental. Avoid watch version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. The cause of the restarts is unknown. Version `0.1.5` limits diagnostics to ten seconds in Low mode. Stop testing if the watch restarts.
+> **Experimental. Avoid watch version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. The cause of the restarts is unknown. Version `0.1.6` limits diagnostics to ten seconds in Low mode. Stop testing if the watch restarts.
 
 **Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. The aim is to count two quick thumb-to-index contacts on the watch hand as one pair. The illustration uses example data.
 
@@ -18,7 +18,7 @@ The [Android companion](android/) requests no permissions, stores no readings an
 - **Installation** worked through Zepp on a paired Android phone.
 - **Shutdown** exposed two problems in local tests. A zero-count trial could pass a missing ID to [`clearTimeout`](https://docs.zepp.com/docs/reference/device-app-api/newAPI/global/clearTimeout/). A late sensor reading could stop its own sensor. The page now cancels only pending timers and lets the countdown handle expiry. The watch logs supplied no crash trace. The cause of the reboots remains unconfirmed.
 - **Watch results** were mixed. One `0.1.4` run counted a pair at about 121 ms with 26 Hz delivery in groups. Three more runs counted none. The last reported 25 Hz, a 492 ms maximum gap and a peak change of 1,378 cm/s². The peak covers the whole run and cannot identify a finger contact.
-- **Virtual replay** exposed a timing bug. Moving a 160 ms pair through [12 starting positions in a group](test/bursts.test.js) gave 8 matches in `0.1.4` and 12 in `0.1.5`. This measures how the software handles identical synthetic pulses. The new version still needs wrist testing.
+- **Virtual replay** exposed a timing bug. Moving a 160 ms pair through [12 starting positions in a group](test/bursts.test.js) gave 8 matches in `0.1.4` and 12 in `0.1.5`. Version `0.1.6` also handles gradual pulses and waits for a reliable timing estimate before showing **Ready**. Wrist accuracy remains unmeasured.
 
 ## Trial diagnostics
 
@@ -26,11 +26,11 @@ The [Android companion](android/) requests no permissions, stores no readings an
 
 The illustrations use simulated data. The watch listens for up to ten seconds in Low mode. If no usable reading arrives within two seconds, it registers the listener again once. If there is still no data after four seconds, the run stops. **Stats** distinguishes a silent sensor from invalid readings.
 
-**Ready** means recent motion readings are available. **Slow samples** signals sparse delivery. **Sensor paused** means no reading has arrived for over 700 ms. A read error ends the trial on the next timer tick.
+**Hold still** covers warm-up and timing checks. Wait for **Ready** before pinching. **Slow samples** signals sparse delivery. **Sensor paused** means no reading has arrived for over 700 ms. A read error ends the trial on the next timer tick.
 
 | Stats | Meaning |
 | --- | --- |
-| Hz | Estimated readings per second from the active stream or recent groups |
+| Rate | Estimated readings per second. Unknown if timing could not be established |
 | Max gap | Longest pause between callbacks |
 | Peak | Largest change in acceleration between successive readings, including warm-up and gaps, in cm/s² |
 | Pulses | Individual movements that passed the initial filters. A pulse can come from any wrist motion |
@@ -52,6 +52,8 @@ npm run build
 ```
 
 The build writes a multi-model `.zab` to `dist/`. The app ID is for local testing.
+
+**Repeat the virtual watch trials** with `node --test --test-name-pattern="complete Low" test/page.test.js`. This runs the [watch page](page/index.js) against simulated sensors, timers and widgets. Across 8,232 ten-second trials, the test varies startup time, reaction time, pulse shape and sample rate. Each trial contains three synthetic pairs. No connected device is needed.
 
 **Android** · Use JDK 17, Android SDK Platform 36 and Build Tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME`. The build runs the Java timing tests and signs the local APK with a dedicated debug key outside the repository. Keep the key for updates.
 
@@ -86,13 +88,17 @@ Even with [`device:os.bg_service`](https://docs.zepp.com/docs/guides/framework/d
 <details>
 <summary><strong>How detection works and what to measure</strong></summary>
 
-The [detector](lib/detector.js) compares three-axis readings to remove steady gravity. It looks for two impulses 120–200 ms apart, including both endpoints, with a return near the original wrist position between them. A 550 ms cooldown suppresses repeats. The motion thresholds are provisional. Changes above 750 cm/s² require two pulses of comparable strength. Changes above 1,500 cm/s² cancel a pending pair and block new candidates for 100 ms of sample time.
+The [detector](lib/detector.js) compares three-axis readings to remove steady gravity. It looks for two impulses 120–200 ms apart, including both endpoints, with a return near the original wrist position between them. It checks for a quiet start and allows a pulse to build over two readings up to 55 ms apart. A 550 ms cooldown suppresses repeats.
+
+The motion thresholds are provisional. The minimum change is 120 cm/s². Changes above 750 cm/s² require two pulses of comparable strength. Changes above 1,500 cm/s² cancel a pending pair and block new candidates for 100 ms of sample time.
 
 **Why sampling matters** · A steady 25 Hz stream takes a reading every 40 ms. A 150 ms pair can appear 120 or 160 ms apart. Five sample periods are 200 ms, which is why the upper edge includes that interval. In a [synthetic test](test/detector.test.js), two 20 ms pulses were both sampled at only 10 of 40 starting offsets. This illustrates timing loss. Actual pinch durations and recognition rates are unknown.
 
 **Gaps and bursts** · The [accelerometer API](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/Accelerometer/) documents three axes without per-reading timestamps. Live readings use arrival time. A gap over 240 ms usually breaks the pair. After two similar groups of at least six readings each, delivered within 60 ms per group, Twice estimates sample spacing from the total duration and reading count. Only consecutive groups with consistent timing can share a pair. A match on the first reading of a new group waits for another callback within 20 ms. Stats marks grouped delivery as **Bursts**.
 
-**Limits of replay** · The [sampling tests](test/sampling.test.js) model 24–26 Hz readings delivered every 490–495 ms. A 150 ms gesture can land outside the accepted range after sampling. Delivery alone can also take longer than the 100 ms response target. These simulations use invented signals. They cannot establish wrist accuracy, response time, stability or battery life.
+**Limits of replay** · The [sampling tests](test/sampling.test.js) model 24–26 Hz readings delivered every 490–495 ms. In [complete virtual trials](test/page.test.js) with 50 ms square pulses or 80 ms smooth pulses, `0.1.6` counted 11,940 of 12,348 synthetic pairs at 150 ms and 12,348 of 12,348 at 160 ms. At 26 Hz, three readings apart is about 115 ms, below the lower limit.
+
+Shorter pulses can fall between readings. Other wrist movements can mimic a pinch and delivery alone can exceed the 100 ms response target. These simulations cannot establish wrist accuracy, response time, stability or battery life.
 
 | Measure | How to check it |
 | --- | --- |

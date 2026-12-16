@@ -101,7 +101,7 @@ function buildTrial() {
     const flow = detector.bursts ? 'Bursts' : detector.hasGaps ? 'Gaps' : 'Low'
     summary.setProperty(prop.TEXT, count + (count === 1 ? ' pair' : ' pairs') + '   ' + flow)
     const values = [
-      detector.rateHz + ' Hz', detector.longestGap + ' ms',
+      detector.rateHz ? detector.rateHz + ' Hz' : 'Unknown', detector.longestGap + ' ms',
       Math.round(Math.sqrt(detector.peakSquared)) + ' cm/s²',
       String(detector.pulses),
       interval ? interval + ' ms' : 'None'
@@ -146,11 +146,11 @@ function buildTrial() {
       let status = 'Ready'
       if (!detector.samples) status = retried ? 'Retrying sensor' : 'Waiting for sensor'
       else if (!receiving) status = 'Sensor paused'
-      else if (now < detector.armedAt) status = 'Hold still'
+      else if (now < detector.armedAt || detector.learningRate) status = 'Hold still'
       else if (detector.slow(now)) status = 'Slow samples'
       hint.setProperty(prop.TEXT, status)
     }
-    const hz = receiving && detector.samples > 1 ? '   ' + detector.rateHz + ' Hz' : ''
+    const hz = receiving && detector.rateHz ? '   ' + detector.rateHz + ' Hz' : ''
     live.setProperty(prop.TEXT, 'Low' + hz)
   }
 

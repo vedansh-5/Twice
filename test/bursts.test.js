@@ -138,3 +138,52 @@ test('an abrupt jolt within the first pulse breaks the pair', () => {
     assert.deepEqual(replay({ 8: 160, 9: -950, 12: 160 }, { live }).pairs, [])
   }
 })
+
+test('a contact can build across two readings without lowering the threshold', () => {
+  for (const live of [true, false]) {
+    for (let i = 0; i < 12; i++) {
+      const pulses = { [i]: 80, [i + 1]: 180, [i + 4]: 80, [i + 5]: 180 }
+      const { pairs, detector } = replay(pulses, { live })
+      assert.deepEqual(pairs, [160], 'offset ' + i)
+      assert.equal(detector.pulses, 2)
+      assert.deepEqual(replay({ [i]: 80, [i + 1]: 110, [i + 4]: 80, [i + 5]: 110 }, { live }).pairs, [])
+    }
+  }
+})
+
+test('a tapering release crossing baseline cannot erase the first contact', () => {
+  for (const live of [true, false]) {
+    const { pairs, detector } = replay({ 10: 240, 11: 115, 12: -10, 14: 230 }, { live })
+    assert.deepEqual(pairs, [160])
+    assert.equal(detector.pulses, 2)
+  }
+})
+
+test('continuous swings and repeating steps do not provide a quiet start', () => {
+  for (const live of [true, false]) {
+    for (const frequency of [2, 4, 5, 6, 7, 8]) {
+      const swing = {}, steps = {}
+      for (let i = -96; i < 48; i++) {
+        const phase = (i + 96) * frequency / 25
+        swing[i] = 440 * Math.sin(2 * Math.PI * phase)
+        steps[i] = phase % 1 < 0.5 ? 180 : 0
+      }
+      for (const readings of [swing, steps]) {
+        assert.deepEqual(replay(readings, { live, peak: readings[-94] }).pairs, [], frequency + ' Hz')
+      }
+    }
+  }
+})
+
+test('a sustained sequence of evenly spaced taps needs a pause before a new gesture', () => {
+  for (const live of [true, false]) {
+    for (const interval of [3, 4, 5]) {
+      const taps = {}
+      for (let i = -96; i < 14; i += interval) taps[i] = 170
+      taps[27] = taps[31] = 170
+      const { pairs, detector } = replay(taps, { live, peak: 0 })
+      assert.deepEqual(pairs, [160])
+      assert.equal(detector.pulses, 2)
+    }
+  }
+})
