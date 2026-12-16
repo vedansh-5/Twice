@@ -95,7 +95,7 @@
       <circle r="158" fill="none" stroke="#192627" stroke-width="4"/>
       <circle r="158" transform="rotate(-90)" fill="none" stroke="#64ffe2" stroke-width="4" stroke-linecap="round" stroke-dasharray="695 298"/>
       <g text-anchor="middle">
-        <text y="-119" font-size="21" fill="#64ffe2">21s left</text>
+        <text y="-119" font-size="21" fill="#64ffe2">7s left</text>
         <text y="-36" font-size="85" font-weight="500" letter-spacing="-3" fill="#64ffe2">01</text>
         <text y="7" font-size="21" fill="#a1b9b9">Double pinch</text>
         <text y="57" font-size="20" fill="#a1b9b9">Low&#160;&#160; 50 Hz</text>

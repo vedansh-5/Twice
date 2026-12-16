@@ -4,7 +4,7 @@
     "appId": 1216466,
     "appName": "Twice",
     "appType": "app",
-    "version": { "code": 2, "name": "0.1.1" },
+    "version": { "code": 3, "name": "0.1.2" },
     "icon": "icon.png",
     "vender": "Vedansh",
     "description": "Try a double pinch on the Active 2 Round while the screen is awake."

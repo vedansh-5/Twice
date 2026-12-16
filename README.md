@@ -1,7 +1,7 @@
 ![Twice. An example of two pinches about 300 ms apart and one count on an awake watch.](docs/twice.svg)
 
 > [!WARNING]
-> **Watch testing is paused. Leave Twice closed.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials in version `0.1.0` ended with the Amazfit boot logo followed by the watch face. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown.
+> **Experimental. Avoid version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown. Version `0.1.2` limits diagnostics to ten seconds in Low mode. Stop testing if the watch restarts.
 
 **Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. The aim is to count two quick thumb-to-index contacts on the watch hand as one pair. The illustration uses example data.
 
@@ -17,7 +17,7 @@
 
 ![Software preview of the starting screen, the gesture guide and example results.](docs/screens.svg)
 
-The revised interface is a software preview. A ring shows the time left. **Ready** requires recent sensor data. **Stats** replaces the guide after a trial and keeps the sampling mode used for that run.
+The illustrations use simulated data. A ring shows the time left. **Ready** requires recent sensor data. **Stats** replaces the guide after a trial. Late readings from a previous run are ignored. A sensor read failure ends the trial on the next timer tick.
 
 | Stats | Meaning |
 | --- | --- |
@@ -41,7 +41,7 @@ npm run build
 
 The build writes a multi-model `.zab` to `dist/`. The app ID is for local testing.
 
-**Previous device setup** · Zepp 10.11.4 for Android accepted a ZPM preview package over a temporary USB connection without a web sign-in. The [Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/) entry was under **Device → General → Developer Mode → Mini Program**. The release archive cannot be installed through that preview flow. Keep new builds off the watch while the restart is under investigation.
+**Device setup** · Zepp 10.11.4 for Android accepted a ZPM preview package over a temporary USB connection without a web sign-in. The [Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/) entry was under **Device → General → Developer Mode → Mini Program**. The release archive cannot be installed through that preview flow.
 
 </details>
 
