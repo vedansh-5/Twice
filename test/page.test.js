@@ -1,9 +1,31 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { registerHooks } from 'node:module'
 import { beforeEach, test } from 'node:test'
 
 // Only the device boundary is simulated. Run the actual page and detector.
 let page, motion, screen, widgets, timeout, available
+let charge, disk, logs, storageError, displayResult
+class Battery {
+  getCurrent() {
+    if (charge instanceof Error) throw charge
+    return charge
+  }
+}
+class Time {
+  getHours() { return 8 }
+  getMinutes() { return 7 }
+}
+class LocalStorage {
+  getItem(key) {
+    if (storageError) throw storageError
+    return disk.get(key)
+  }
+  setItem(key, value) {
+    if (storageError) throw storageError
+    disk.set(key, value)
+  }
+}
 class Sensor {
   onChange(fn) { this.listener = fn }
   offChange(fn) { if (fn === this.listener) this.listener = null }
@@ -32,9 +54,13 @@ function createWidget(type, options) {
 }
 globalThis.Page = definition => { page = definition }
 globalThis.watch = {
-  sensor: { Accelerometer, Screen, checkSensor: () => available, FREQ_MODE_LOW: 1, FREQ_MODE_NORMAL: 2 },
+  sensor: { Accelerometer, Battery, Time, Screen, checkSensor: () => available, FREQ_MODE_LOW: 1, FREQ_MODE_NORMAL: 2 },
+  storage: { LocalStorage },
   display: {
-    setPageBrightTime({ brightTime }) { timeout = brightTime; return 0 },
+    setPageBrightTime({ brightTime }) {
+      if (displayResult === 0) timeout = brightTime
+      return displayResult
+    },
     resetPageBrightTime() { timeout = null; return 0 }
   },
   ui: {
@@ -64,10 +90,295 @@ function tap(label) {
 beforeEach(t => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: 10000 })
   widgets = []
+  disk = new Map()
+  charge = 86
+  logs = []
+  storageError = null
+  displayResult = 0
+  t.mock.method(console, 'log', message => logs.push(message))
   motion = screen = timeout = null
   available = true
   page.build()
   t.after(() => page.onDestroy())
+})
+
+function darkCover() {
+  return widgets.find(w => w.visible && w.click_func && w.x === 0 && w.y === 0 && w.w === 466 && w.h === 466)
+}
+
+function samples(t, length, peaks = []) {
+  for (let i = 0; i < length; i++) {
+    motion.reading = { x: peaks.includes(i) ? 180 : 0, y: 0, z: 981 }
+    motion.listener()
+    t.mock.timers.tick(40)
+  }
+}
+
+test('black trial starts visibly, ignores preparation gestures, then shows a clock on the first pair', t => {
+  tap('Black 10s')
+  assert.equal(motion.mode, 1)
+  assert.equal(timeout, 11000)
+  assert.match(visible(), /Tap.*stop/)
+  assert.ok(!darkCover())
+  samples(t, 25, [15, 19])
+  assert.equal(darkCover().normal_color, 0)
+  assert.equal(darkCover().press_color, 0)
+  assert.deepEqual(widgets.filter(w => w.visible), [darkCover()])
+  const late = motion.listener
+  charge = 85
+  samples(t, 9, [4, 8])
+  assert.ok(!darkCover())
+  assert.match(visible(), /08:07.*Double pinch.*160 ms/)
+  assert.equal(motion.running, false)
+  assert.equal(timeout, null)
+  late()
+  tap('Stats')
+  assert.match(visible(), /1 pair.*Pulses \| 2.*160 ms/)
+  tap('Back')
+  tap('Logs')
+  assert.match(visible(), /Pinch.*86%.*85%/)
+  assert.ok(logs.some(s => s.includes('TWICE1') && s.includes('pinch')))
+  assert.ok(logs.every(s => s.length <= 120))
+})
+
+test('black trial never stops the sensor inside a sample callback', t => {
+  tap('Black 10s')
+  samples(t, 33, [29])
+  const stop = t.mock.method(motion, 'stop')
+  const listener = motion.listener
+  motion.reading = { x: 180, y: 0, z: 981 }
+  listener()
+  assert.ok(!darkCover())
+  assert.equal(stop.mock.callCount(), 0)
+  listener()
+  t.mock.timers.tick(10)
+  assert.equal(stop.mock.callCount(), 1)
+  assert.equal(timeout, null)
+})
+
+for (const reason of ['tap', 'timeout', 'screen', 'exit', 'paused', 'error']) {
+  test('black trial releases the sensor and records ' + reason, t => {
+    tap('Black 10s')
+    samples(t, 25)
+    const cover = darkCover()
+    assert.ok(cover)
+    if (reason === 'tap') cover.click_func()
+    if (reason === 'timeout') samples(t, 225)
+    if (reason === 'screen') screen.listener(2)
+    if (reason === 'exit') page.onDestroy()
+    if (reason === 'error') {
+      motion.getCurrent = () => { throw new Error('read failed') }
+      motion.listener()
+    }
+    t.mock.timers.tick(1000)
+    assert.equal(motion.running, false)
+    assert.equal(timeout, null)
+    assert.equal(motion.listener, null)
+    assert.equal(screen.listener, null)
+    if (reason !== 'exit') assert.ok(!darkCover())
+    assert.ok(logs.some(s => s.includes('end=' + reason)), logs.join('\n'))
+    assert.equal(disk.size, 1)
+  })
+}
+
+test('a silent black trial stays visible through retry and stops by four seconds', t => {
+  tap('Black 10s')
+  t.mock.timers.tick(2000)
+  assert.ok(!darkCover())
+  assert.match(visible(), /Retrying sensor/)
+  t.mock.timers.tick(2000)
+  assert.equal(motion.running, false)
+  assert.match(visible(), /No samples/)
+  assert.ok(logs.some(s => s.includes('end=silent')))
+  assert.ok(logs.some(s => s.includes('dark=0')))
+})
+
+test('dark history survives reopening, caps storage at five trials and replays logs without sampling', t => {
+  tap('Logs')
+  assert.match(visible(), /No trials/)
+  tap('Back')
+  for (let i = 0; i < 6; i++) {
+    charge = 86 - i
+    tap('Black 10s')
+    samples(t, 25)
+    darkCover().click_func()
+  }
+  page.onDestroy()
+  widgets = []
+  motion = null
+  page.build()
+  logs = []
+  tap('Logs')
+  assert.match(visible(), /1 of 5.*81%.*81%/)
+  assert.equal(logs.filter(s => s.includes('end=tap')).length, 5)
+  for (let i = 0; i < 4; i++) tap('Older')
+  assert.match(visible(), /5 of 5.*85%.*85%/)
+  assert.equal(motion, null)
+  tap('Back')
+  assert.match(visible(), /Black 10s/)
+})
+
+test('battery and storage errors leave tap-to-stop working and show unknown readings', t => {
+  storageError = new Error('unavailable')
+  charge = new Error('unavailable')
+  tap('Black 10s')
+  samples(t, 25)
+  darkCover().click_func()
+  assert.equal(timeout, null)
+  assert.equal(motion.running, false)
+  tap('Logs')
+  assert.match(visible(), /Unknown/)
+  assert.ok(logs.some(s => s.includes('bat=?/?')))
+})
+
+test('buffered preparation motion cannot wake the trial, but a later split pair can', t => {
+  tap('Black 10s')
+  function group(delay, hits = []) {
+    t.mock.timers.tick(delay)
+    for (let i = 0; i < 12; i++) {
+      motion.reading = { x: hits.includes(i) ? 180 : 0, y: 0, z: 981 }
+      motion.listener()
+    }
+  }
+  group(380)
+  group(480)
+  group(480)
+  group(480)
+  t.mock.timers.tick(180)
+  assert.ok(darkCover())
+  // At 2300 ms, the first four readings predate the black screen at 2000 ms.
+  group(300, [0, 3, 10])
+  assert.ok(darkCover())
+  group(480, [2])
+  t.mock.timers.tick(1)
+  assert.ok(!darkCover())
+  assert.match(visible(), /Double pinch.*~160 ms/)
+  assert.ok(logs.some(s => s.includes('dark=780') && s.includes('gap=~160')))
+  assert.ok(logs.some(s => s.includes('pulses=2') && s.includes('burst=1')))
+})
+
+test('a screen already off during registration cannot start the accelerometer later', t => {
+  const start = t.mock.method(Accelerometer.prototype, 'start')
+  const stop = t.mock.method(Accelerometer.prototype, 'stop')
+  t.mock.method(Screen.prototype, 'onChange', function (listener) {
+    this.listener = listener
+    listener(2)
+  })
+  tap('Black 10s')
+  assert.equal(start.mock.callCount(), 0)
+  assert.equal(stop.mock.callCount(), 0)
+  assert.ok(!motion.running && !motion.listener && !darkCover())
+  assert.equal(timeout, null)
+  assert.ok(logs.some(s => s.includes('end=screen')))
+})
+
+test('a mode error never starts or stops an idle accelerometer', t => {
+  const start = t.mock.method(Accelerometer.prototype, 'start')
+  const stop = t.mock.method(Accelerometer.prototype, 'stop')
+  t.mock.method(Accelerometer.prototype, 'setFreqMode', () => { throw new Error('mode unavailable') })
+  tap('Black 10s')
+  assert.equal(start.mock.callCount(), 0)
+  assert.equal(stop.mock.callCount(), 0)
+  assert.equal(timeout, null)
+  assert.ok(!motion.listener && !screen.listener && !darkCover())
+  assert.ok(logs.some(s => s.includes('end=error')))
+})
+
+test('a rejected page timeout leaves the watch visible and the accelerometer idle', t => {
+  const start = t.mock.method(Accelerometer.prototype, 'start')
+  const stop = t.mock.method(Accelerometer.prototype, 'stop')
+  displayResult = 1
+  tap('Black 10s')
+  assert.equal(start.mock.callCount(), 0)
+  assert.equal(stop.mock.callCount(), 0)
+  assert.match(visible(), /Sensor error.*Black 10s/)
+  assert.ok(!motion.listener && !screen.listener && !darkCover())
+  assert.ok(logs.some(s => s.includes('end=error')))
+})
+
+test('an interrupted trial stays unfinished with no invented end time or battery loss', () => {
+  tap('Black 10s')
+  assert.ok(logs.some(s => s.includes('start=black')))
+  // Simulate loss of the page before the shutdown callback could run.
+  widgets = []
+  page.build()
+  tap('Logs')
+  assert.match(visible(), /Unfinished.*Battery \| Unknown.*Black \| Unknown/)
+  assert.ok(logs.some(s => s.includes('end=unfinished') && s.includes('bat=86/?')))
+})
+
+test('the original screen-on trial never writes a black trial record', t => {
+  tap('Start 10s')
+  samples(t, 35, [27, 31])
+  tap('Stop')
+  assert.equal(disk.size, 0)
+  assert.equal(logs.length, 0)
+  tap('Logs')
+  assert.match(visible(), /No trials/)
+})
+
+test('a replayed watch log round-trips through the read-only USB parser', t => {
+  tap('Black 10s')
+  samples(t, 28)
+  charge = 85
+  samples(t, 7, [3])
+  motion.reading = { x: 180, y: 0, z: 981 }
+  motion.listener()
+  t.mock.timers.tick(1)
+  tap('Logs')
+  const output = execFileSync(process.execPath, ['scripts/read-trials.mjs', '--stdin'], {
+    input: logs.join('\n'), encoding: 'utf8'
+  })
+  const runs = JSON.parse(output)
+  assert.equal(runs.length, 1)
+  assert.deepEqual(runs[0], {
+    startedMs: 10000, end: 'pinch', durationMs: 1401, blackMs: 400,
+    batteryStart: 86, batteryEnd: 85, displayedDropPoints: 1, pairs: 1,
+    intervalMs: 160, estimated: false, samples: 36, events: 36, rateHz: 25,
+    maxGapMs: 40, peak: 180, pulses: 2, bursts: false, retried: false
+  })
+})
+
+test('black trials handle repeated warm-ups, grouped gestures and clean exits', t => {
+  const arrivals = [492, 495, 490, 492, 491, 495, 493, 494]
+  let trials = 0
+  for (const hz of [24, 25, 26]) {
+    for (let delay = 0; delay < 490; delay += 35) {
+      for (let offset = 0; offset < 490; offset += 10) {
+        const started = Date.now()
+        const advance = ms => t.mock.timers.tick(started + ms - Date.now())
+        tap('Black 10s')
+        let delivery = delay, slot = 0, batch = 0, tick = 1000
+        for (let i = 0; i < 5 * hz; i++) {
+          const acquired = delay + i * (1000 / hz)
+          if (acquired >= delivery) {
+            delivery += arrivals[batch++ % arrivals.length]
+            slot = 0
+          }
+          const now = delivery + slot++
+          if (now >= tick) {
+            advance(tick)
+            if (tick === 2000) assert.ok(darkCover())
+            tick += 1000
+          }
+          advance(now)
+          if (!motion.running) break
+          const phase = acquired - 2250 - offset
+          const age = phase >= 160 ? phase - 160 : phase
+          motion.reading = { x: age >= 0 && age < 50 ? 180 : 0, y: 0, z: 981 }
+          motion.listener()
+          if (phase < 160 && tick >= 3000) assert.ok(darkCover())
+        }
+        assert.match(visible(), /08:07.*Double pinch/, [hz, delay, offset].join(' '))
+        assert.ok(!darkCover() && !motion.running && !motion.listener && !screen.listener)
+        assert.equal(timeout, null)
+        assert.equal(logs.filter(line => line.includes('end=pinch')).length, 1)
+        logs = []
+        trials++
+      }
+    }
+  }
+  t.diagnostic(trials + ' simulated black trials at 160 ms')
 })
 
 test('offers a guide before the first run and keeps the sensor idle while reading', () => {

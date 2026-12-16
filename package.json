@@ -1,11 +1,12 @@
 {
   "name": "twice-watch",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.15" },
   "scripts": {
     "test": "node --test",
+    "logs:usb": "node scripts/read-trials.mjs",
     "build": "zeus build",
     "preview": "zeus preview --local",
     "build:preview": "zpm preview --jsc bin --prune --compress --no-ip",
