@@ -3,11 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import qr from 'qrcode-terminal'
 
-// Zeus bundles all supported Active 2 Round models in one watch package.
+// Preview archives omit the app ID prefix used by release builds.
 const { app } = JSON.parse(readFileSync('app.json', 'utf8'))
-const prefix = `${app.appId}-${app.appName}-${app.version.name}-`
+const prefix = `${app.appName}-${app.version.name}-`
 const file = readdirSync('dist').filter(name => name.startsWith(prefix) && name.endsWith('.zab')).sort().pop()
-if (!file) throw new Error('Build Twice before starting a USB preview.')
+if (!file) throw new Error('Run npm run build:preview before starting a USB preview.')
 const extract = name => execFileSync('unzip', ['-p', 'dist/' + file, name])
 const { zpks } = JSON.parse(extract('manifest.json'))
 if (zpks.length !== 1) throw new Error('Expected a single watch package.')
@@ -15,7 +15,8 @@ const payload = extract(zpks[0].name)
 const path = '/dist/Twice.zip'
 
 const server = createServer((request, response) => {
-  if (request.method !== 'GET' || request.url !== path) {
+  // Zepp appends parameters when fetching a scanned URL.
+  if (request.method !== 'GET' || request.url.split('?')[0] !== path) {
     response.writeHead(404).end()
     return
   }
