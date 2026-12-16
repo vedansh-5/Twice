@@ -1,17 +1,19 @@
 ![Twice. An example of two pinches about 300 ms apart and one count on an awake watch.](docs/twice.svg)
 
-**Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. Touch your index finger and thumb together twice on the watch hand. If the watch picks up both movements, the count flashes mint.
+> [!WARNING]
+> **Watch testing is paused. Leave Twice closed.** On an Active 2 Round with firmware `7.26.0.3`, the watch restarted twice as a 30-second Normal trial ended in version `0.1.0`. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown.
 
-**Prototype** · Installed through Zepp on an Active 2 Round. The illustration uses example data. On-wrist recognition, latency and battery cost are still unverified.
+**Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. The aim is to count two quick thumb-to-index contacts on the watch hand as one pair. The illustration uses example data.
 
 **Screen-off wake is unsupported.** [Zepp blocks the accelerometer and gyroscope in background services](https://docs.zepp.com/docs/guides/framework/device/app-service/). Twice runs only while the app is open and the display is awake.
 
-## Try a 30-second trial
+## What we know
 
-1. Open **Twice**. Leave **Low** selected and tap **Start 30s**.
-2. Wait for **Ready**. Keep your wrist still and try ten pairs about two seconds apart. Aim for **300 ms** between contacts in each pair. A slightly firmer pinch is fine.
-3. Tap **Stop** or let the timer finish. Note the count, then open **Stats**. Record misses and extra counts separately.
-4. Tap **Back**, then **Low** to switch to **Normal**. Repeat with the same wrist position.
+- **Installation** worked through Zepp on a paired Android phone.
+- **Shutdown** exposed two problems in local tests. A zero-count trial could pass a missing ID to [`clearTimeout`](https://docs.zepp.com/docs/reference/device-app-api/newAPI/global/clearTimeout/). A late sensor reading could stop its own sensor. The page now cancels only pending timers and lets the countdown handle expiry. The watch logs supplied no crash trace. These changes have only been tested in software.
+- **Recognition** needs measured callback timing and motion data before tuning. Accuracy, latency, daily battery cost and the effect on health tracking are unknown.
+
+## Trial diagnostics
 
 | Stats | Meaning |
 | --- | --- |
@@ -20,10 +22,10 @@
 | Peak | Largest acceleration change between samples while armed, in cm/s² |
 | Last pair | Time between the two detected movements |
 
-The watch keeps only the current trial in memory. Starting a new trial clears the results. Stop, screen-off, timeout and page exit release the accelerometer and reset the page timeout. The app requests no health data or background access.
+The watch keeps only the current trial in memory. The software tests cover sensor cleanup on Stop, screen-off, timeout and page exit. The app requests no health data or background access.
 
 <details>
-<summary><strong>Build and install with Zepp</strong></summary>
+<summary><strong>Build and test locally</strong></summary>
 
 Use Node.js 22.15 or newer and npm. The [Zeus CLI](https://docs.zepp.com/docs/guides/tools/cli/) compiles the app. The QR tool runs on the computer. The watch app has no runtime packages.
 
@@ -35,23 +37,7 @@ npm run build
 
 The build writes a multi-model `.zab` to `dist/`. The app ID is for local testing.
 
-**Android over USB** · Connect one authorized phone with USB debugging enabled. With `adb` and `unzip` on your path, run the command below. If needed, set the `ADB` environment variable to the full path of the executable.
-
-```sh
-npm run preview:usb
-```
-
-This builds a preview package with ZPM and serves it over USB. It requires no web sign-in. The server listens on the computer's loopback address and stops after one hour or when you press Ctrl+C. Keep USB connected until Twice appears in Zepp.
-
-**On the phone** · In Zepp, tap **Profile → Settings → About** and tap the Zepp logo seven times to enable [Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/). With the watch connected, open **Device → General → Developer Mode → Mini Program → + → Scan**. Scan the terminal QR or use **Open Gallery** with a saved QR. Check that **Twice** appears under **Mini Program**, then open it on the watch.
-
-Tested with Zepp for Android 10.11.4. If Zepp reports a disconnected watch, return to **Device**, wait for sync to finish and try again. A release build from `npm run build` cannot be installed through this preview flow.
-
-**Wi-Fi** · Connect the phone and computer to the same network. Zeus may open a sign-in page, even for a local preview.
-
-```sh
-npm run preview
-```
+**Previous device setup** · Zepp 10.11.4 for Android accepted a ZPM preview package over a temporary USB connection without a web sign-in. The [Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/) entry was under **Device → General → Developer Mode → Mini Program**. The release archive cannot be installed through that preview flow. Keep new builds off the watch while the restart is under investigation.
 
 </details>
 

@@ -74,7 +74,8 @@ function buildTrial() {
   function onSample() {
     if (!active) return
     const now = Date.now()
-    if (now - started >= DURATION) return stop()
+    // Ignore late readings. The clock owns expiry, outside the motion callback.
+    if (now - started >= DURATION) return
     const { x, y, z } = sensor.getCurrent()
     const gap = detector.sample(now, x, y, z)
     if (!gap) return
@@ -84,6 +85,7 @@ function buildTrial() {
     total.setProperty(prop.COLOR, MINT)
     hint.setProperty(prop.TEXT, 'Double pinch')
     flash = setTimeout(() => {
+      flash = null
       total.setProperty(prop.COLOR, WHITE)
       hint.setProperty(prop.TEXT, 'Ready')
     }, 500)
@@ -94,11 +96,14 @@ function buildTrial() {
   }
 
   function tick() {
+    clock = null
+    if (!active) return
     elapsed = Date.now() - started
     if (elapsed >= DURATION || elapsed < 0) return stop()
     title.setProperty(prop.TEXT, 'Twice   ' + Math.ceil((DURATION - elapsed) / 1000) + 's')
     if (!count) hint.setProperty(prop.TEXT, detector.samples ? 'Ready' : 'Waiting for sensor')
     live.setProperty(prop.TEXT, detector.mode + '   ' + rate() + ' Hz')
+    clock = setTimeout(tick, Math.min(1000, DURATION - elapsed))
   }
 
   function start() {
@@ -126,7 +131,6 @@ function buildTrial() {
       action.rename('Stop')
       tick()
       hint.setProperty(prop.TEXT, 'Hold still')
-      clock = setInterval(tick, 1000)
     } catch (error) {
       stop()
       hint.setProperty(prop.TEXT, 'Sensor unavailable')
@@ -137,8 +141,9 @@ function buildTrial() {
     if (!active) return
     active = false
     elapsed = Date.now() - started
-    clearInterval(clock)
-    clearTimeout(flash)
+    if (clock != null) clearTimeout(clock)
+    if (flash != null) clearTimeout(flash)
+    clock = flash = null
     sensor.offChange(onSample)
     sensor.stop()
     screen.offChange(onScreen)

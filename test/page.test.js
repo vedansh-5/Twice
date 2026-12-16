@@ -120,3 +120,44 @@ test('reports a missing accelerometer without holding the display awake', () => 
   assert.ok(!motion?.running)
   assert.equal(timeout, null)
 })
+
+test('a trial with zero pairs never cancels an unassigned timer', t => {
+  const clear = globalThis.clearTimeout
+  globalThis.clearTimeout = handle => {
+    assert.ok(handle != null, 'Missing timer ID')
+    clear(handle)
+  }
+  try {
+    for (const mode of ['Low', 'Normal']) {
+      if (mode === 'Normal') tap('Low')
+      tap('Start 30s')
+      motion.reading = { x: 0, y: 0, z: 981 }
+      for (let i = 0; i < 1500; i++) {
+        motion.listener()
+        t.mock.timers.tick(20)
+      }
+      assert.equal(motion.running, false)
+      assert.equal(timeout, null)
+      assert.match(visible(), /No pairs/)
+    }
+  } finally {
+    globalThis.clearTimeout = clear
+  }
+})
+
+test('a sample at the deadline leaves shutdown to the timer, even if the sample arrives first', t => {
+  tap('Low')
+  tap('Start 30s')
+  const atDeadline = motion.listener
+  const stop = t.mock.method(motion, 'stop')
+  motion.getCurrent = () => assert.fail('Read a sample outside the trial')
+  t.mock.timers.setTime(Date.now() + 30000)
+  atDeadline()
+  assert.equal(stop.mock.callCount(), 0, 'Stopped inside the sensor callback')
+  t.mock.timers.tick(0)
+  assert.equal(stop.mock.callCount(), 1)
+  atDeadline()
+  page.onDestroy()
+  assert.equal(stop.mock.callCount(), 1)
+  assert.equal(timeout, null)
+})
