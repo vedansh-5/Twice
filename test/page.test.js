@@ -73,10 +73,10 @@ beforeEach(t => {
 test('offers a guide before the first run and keeps the sensor idle while reading', () => {
   tap('Guide')
   assert.match(visible(), /Ready.*thumb.*300 ms/i)
-  assert.doesNotMatch(visible(), /Start 30s|Stats/)
+  assert.doesNotMatch(visible(), /Start 10s|Stats/)
   assert.deepEqual(widgets.filter(w => w.visible && w.click_func).map(w => w.text), ['Back'])
   tap('Back')
-  assert.match(visible(), /Start 30s/)
+  assert.match(visible(), /Start 10s/)
   assert.equal(motion, null)
   assert.equal(timeout, null)
 })
@@ -84,26 +84,26 @@ test('offers a guide before the first run and keeps the sensor idle while readin
 test('counts down only during the trial and explains missing samples', t => {
   const ring = () => widgets.find(w => w.visible && w.type === watch.ui.widget.ARC && w.color === 0x64ffe2)
   assert.ok(!ring())
-  tap('Start 30s')
-  assert.match(visible(), /30s left.*Hold still/)
-  assert.doesNotMatch(visible(), /Guide|Stats|Start 30s/)
+  tap('Start 10s')
+  assert.match(visible(), /10s left.*Hold still/)
+  assert.doesNotMatch(visible(), /Guide|Stats|Start 10s/)
   const startAngle = ring().end_angle
-  t.mock.timers.tick(15000)
-  assert.match(visible(), /15s left.*Waiting for sensor/)
+  t.mock.timers.tick(5000)
+  assert.match(visible(), /5s left.*Waiting for sensor/)
   assert.equal(startAngle - ring().end_angle, 180)
-  t.mock.timers.tick(15000)
+  t.mock.timers.tick(5000)
   assert.ok(!ring())
   assert.match(visible(), /No samples/)
   tap('Stats')
   assert.match(visible(), /No samples.*Low mode.*unavailable/i)
   assert.doesNotMatch(visible(), /0 Hz|0 ms/)
   tap('Back')
-  tap('Start 30s')
+  tap('Start 10s')
   assert.equal(ring().end_angle, startAngle)
 })
 
 test('waits for a fresh stream before saying Ready and stops showing Ready if it stalls', t => {
-  tap('Start 30s')
+  tap('Start 10s')
   motion.reading = { x: 0, y: 0, z: 981 }
   t.mock.timers.tick(950)
   motion.listener()
@@ -121,11 +121,10 @@ test('waits for a fresh stream before saying Ready and stops showing Ready if it
 
 test('waits for Start, displays one pair immediately and preserves diagnostics on Stop', t => {
   assert.ok(!motion?.running)
-  tap('Low')
-  tap('Start 30s')
-  assert.equal(motion.mode, 2)
+  tap('Start 10s')
+  assert.equal(motion.mode, 1)
   assert.equal(motion.running, true)
-  assert.ok(timeout >= 30000)
+  assert.ok(timeout >= 10000)
   for (let ms = 0; ms <= 900; ms += 20) {
     if (ms) t.mock.timers.tick(20)
     motion.reading = { x: ms === 600 || ms === 900 ? 150 : 0, y: 0, z: 981 }
@@ -135,27 +134,26 @@ test('waits for Start, displays one pair immediately and preserves diagnostics o
   tap('Stop')
   assert.equal(motion.running, false)
   assert.equal(timeout, null)
-  tap('Normal')
   tap('Stats')
-  assert.match(visible(), /1 pair.*Normal/)
+  assert.match(visible(), /1 pair.*Low/)
   assert.match(visible(), /50 Hz/)
   assert.match(visible(), /300 ms/)
   assert.match(visible(), /150 cm\/s²/)
-  assert.doesNotMatch(visible(), /Start 30s/)
+  assert.doesNotMatch(visible(), /Start 10s/)
   tap('Back')
-  tap('Start 30s')
+  tap('Start 10s')
   assert.match(visible(), /00/)
 })
 
 for (const reason of ['screen off', 'timeout', 'exit']) {
   test('releases the sensor and display timeout on ' + reason, t => {
-    tap('Start 30s')
+    tap('Start 10s')
     assert.equal(motion.mode, 1)
     if (reason === 'screen off') {
       screen.off = true
       screen.listener()
     } else if (reason === 'timeout') {
-      t.mock.timers.tick(30000)
+      t.mock.timers.tick(10000)
     } else {
       page.onDestroy()
     }
@@ -167,7 +165,7 @@ for (const reason of ['screen off', 'timeout', 'exit']) {
 
 test('reports a missing accelerometer without holding the display awake', () => {
   available = false
-  tap('Start 30s')
+  tap('Start 10s')
   assert.match(visible(), /Sensor unavailable/)
   assert.ok(!motion?.running)
   assert.equal(timeout, null)
@@ -180,11 +178,10 @@ test('a trial with zero pairs never cancels an unassigned timer', t => {
     clear(handle)
   }
   try {
-    for (const mode of ['Low', 'Normal']) {
-      if (mode === 'Normal') tap('Low')
-      tap('Start 30s')
+    for (let trial = 0; trial < 2; trial++) {
+      tap('Start 10s')
       motion.reading = { x: 0, y: 0, z: 981 }
-      for (let i = 0; i < 1500; i++) {
+      for (let i = 0; i < 500; i++) {
         motion.listener()
         t.mock.timers.tick(20)
       }
@@ -198,12 +195,11 @@ test('a trial with zero pairs never cancels an unassigned timer', t => {
 })
 
 test('a sample at the deadline leaves shutdown to the timer, even if the sample arrives first', t => {
-  tap('Low')
-  tap('Start 30s')
+  tap('Start 10s')
   const atDeadline = motion.listener
   const stop = t.mock.method(motion, 'stop')
   motion.getCurrent = () => assert.fail('Read a sample outside the trial')
-  t.mock.timers.setTime(Date.now() + 30000)
+  t.mock.timers.setTime(Date.now() + 10000)
   atDeadline()
   assert.equal(stop.mock.callCount(), 0, 'Stopped inside the sensor callback')
   t.mock.timers.tick(0)
@@ -212,4 +208,61 @@ test('a sample at the deadline leaves shutdown to the timer, even if the sample 
   page.onDestroy()
   assert.equal(stop.mock.callCount(), 1)
   assert.equal(timeout, null)
+})
+
+test('offers only a short Low check and stops at ten seconds', t => {
+  assert.doesNotMatch(visible(), /Normal|30s/)
+  assert.ok(!widgets.some(w => w.click_func && w.text === 'Low'))
+  tap('Start 10s')
+  assert.equal(motion.mode, 1)
+  assert.equal(timeout, 11000)
+  t.mock.timers.tick(9999)
+  assert.equal(motion.running, true)
+  t.mock.timers.tick(1)
+  assert.equal(motion.running, false)
+})
+
+test('discards late callbacks from a previous run', () => {
+  tap('Start 10s')
+  const lateReading = motion.listener
+  const lateScreenOff = screen.listener
+  tap('Stop')
+  tap('Start 10s')
+  motion.getCurrent = () => assert.fail('Old callback read the new sensor')
+  lateReading()
+  lateScreenOff(2)
+  assert.equal(motion.running, true)
+})
+
+test('handles invalid readings and still releases the sensor and screen', () => {
+  tap('Start 10s')
+  for (const reading of [null, undefined, {x: NaN, y: 0, z: 1}, {x: 0, z: 0}]) {
+    motion.reading = reading
+    motion.listener()
+  }
+  tap('Stop')
+  assert.match(visible(), /No samples/)
+  assert.equal(timeout, null)
+  assert.equal(motion.running, false)
+})
+
+test('a sensor read error ends the trial outside the callback', t => {
+  tap('Start 10s')
+  motion.getCurrent = () => { throw new Error('read failed') }
+  motion.listener()
+  assert.equal(motion.running, true)
+  t.mock.timers.tick(1000)
+  assert.equal(motion.running, false)
+  assert.equal(timeout, null)
+  assert.match(visible(), /Sensor error/)
+})
+
+test('still releases the sensor and display if a listener fails to detach', () => {
+  tap('Start 10s')
+  motion.offChange = () => { throw new Error('detach failed') }
+  tap('Stop')
+  assert.equal(motion.running, false)
+  assert.equal(screen.listener, null)
+  assert.equal(timeout, null)
+  assert.match(visible(), /Sensor error/)
 })
