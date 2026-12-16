@@ -5,3 +5,7 @@ dist/
 *.zpk
 *.log
 .DS_Store
+android/.build/
+*.keystore
+*.jks
+*.apk

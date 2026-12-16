@@ -1,11 +1,17 @@
 ![Twice. An example of two pinches about 300 ms apart and one count on an awake watch.](docs/twice.svg)
 
 > [!WARNING]
-> **Experimental. Avoid version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown. Version `0.1.2` limits diagnostics to ten seconds in Low mode. Stop testing if the watch restarts.
+> **Experimental. Avoid watch version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown. Version `0.1.2` limits diagnostics to ten seconds in Low mode. Stop testing if the watch restarts.
 
 **Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. The aim is to count two quick thumb-to-index contacts on the watch hand as one pair. The illustration uses example data.
 
 **Screen-off wake is unsupported.** [Zepp blocks the accelerometer and gyroscope in background services](https://docs.zepp.com/docs/guides/framework/device/app-service/). Twice runs only while the app is open and the display is awake.
+
+## On the phone
+
+Search for **Twice** in the Android app drawer. Tap the dial twice to practice the 300 ms rhythm. The result measures the time between screen touches. **Open Zepp** launches Zepp. Wrist sensing runs in the separate watch Mini Program, which you start on the watch.
+
+The [Android companion](android/) requests no permissions, stores no readings and runs no background service. It does not receive watch results or control the watch. The two apps can be removed separately. Use Android's App info for the phone app and **Zepp → Device → General → Developer Mode → Mini Program** for the watch preview.
 
 ## What we know
 
@@ -40,6 +46,13 @@ npm run build
 ```
 
 The build writes a multi-model `.zab` to `dist/`. The app ID is for local testing.
+
+**Android** · Use JDK 17, Android SDK Platform 36 and Build Tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME`. The build runs the Java timing tests and signs the local APK with a dedicated debug key outside the repository. Keep the key for updates.
+
+```sh
+bash android/build.sh
+adb -d install -r android/.build/Twice-debug.apk
+```
 
 **Device setup** · Zepp 10.11.4 for Android accepted a ZPM preview package over a temporary USB connection without a web sign-in. The [Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/) entry was under **Device → General → Developer Mode → Mini Program**. The release archive cannot be installed through that preview flow.
 
