@@ -1,19 +1,47 @@
-![Twice. Timing concept showing two pinches about 300 ms apart and one count on an awake watch.](docs/twice.svg)
+![Twice. An example of two pinches about 300 ms apart and one count on an awake watch.](docs/twice.svg)
 
-**Twice** explores whether touching your thumb and index finger together twice on the watch hand can wake an Amazfit Active 2 Round Premium.
+**Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. Touch your index finger and thumb together twice on the watch hand. If the watch picks up both movements, the count flashes mint.
 
-**Feasibility study** · The illustration shows a proposed screen. No on-wrist results yet.
+**Prototype** · Builds with Zeus. The illustration uses example data. On-wrist recognition, latency and battery cost are still unverified.
 
-| Watch state | What we know |
+**Screen-off wake is unsupported.** [Zepp blocks the accelerometer and gyroscope in background services](https://docs.zepp.com/docs/guides/framework/device/app-service/). Twice runs only while the app is open and the display is awake.
+
+## Try a 30-second trial
+
+1. Open **Twice**. Leave **Low** selected and tap **Start 30s**.
+2. Wait for **Ready**. Keep your wrist still and try ten pairs about two seconds apart. Aim for **300 ms** between contacts in each pair. A slightly firmer pinch is fine.
+3. Tap **Stop** or let the timer finish. Note the count, then open **Stats**. Record misses and extra counts separately.
+4. Tap **Back**, then **Low** to switch to **Normal**. Repeat with the same wrist position.
+
+| Stats | Meaning |
 | --- | --- |
-| **Screen on, app open** | Zepp exposes [accelerometer data](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/Accelerometer/). The next test is whether two pinches produce a consistent signal. |
-| **Screen off** | [Zepp blocks both motion sensors in background services](https://docs.zepp.com/docs/guides/framework/device/app-service/). We found no supported way to wake the display with a custom pinch. |
+| Hz | Approximate accelerometer callbacks per second during the trial |
+| Max gap | Longest pause between callbacks |
+| Peak | Largest acceleration change between samples while armed, in cm/s² |
+| Last pair | Time between the two detected movements |
 
-## First test
+The watch keeps only the current trial in memory. Starting a new trial clears the results. Stop, screen-off, timeout and page exit release the accelerometer and reset the page timeout. The app requests no health data or background access.
 
-Try **TapCheck**, the existing experiment, before building Twice. Start a 30-second trial in Low mode. Keep the wrist still and make ten double pinches, roughly **300 ms** between contacts in each pair. Repeat in Normal mode. Record samples per second, misses and extra triggers separately.
+<details>
+<summary><strong>Build and install with Zepp</strong></summary>
 
-Keep processing on the watch. Leave health tracking, firmware and official updates untouched.
+Use Node.js 22.15 or newer and npm. The [Zeus CLI](https://docs.zepp.com/docs/guides/tools/cli/) is the only direct development dependency. The watch app has no runtime packages.
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run build
+```
+
+The build writes a multi-model `.zab` to `dist/`. The app ID is for local testing. To install a preview, connect the phone and computer to the same network and run the command below. Zeus may open a sign-in page, even for a local preview.
+
+```sh
+npm run preview
+```
+
+Select the matching Active 2 Round or Active 2 NFC (Round). In the paired phone's [Zepp Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/), choose **Scan** and scan the terminal QR. Keep the command running until installation finishes. If Developer Mode is hidden, tap the Zepp logo seven times under **Profile → Settings → About**.
+
+</details>
 
 <details>
 <summary><strong>Hardware and platform limits</strong></summary>
@@ -35,13 +63,9 @@ Even with [`device:os.bg_service`](https://docs.zepp.com/docs/guides/framework/d
 </details>
 
 <details>
-<summary><strong>Prototype and test plan</strong></summary>
+<summary><strong>How detection works and what to measure</strong></summary>
 
-TapCheck is a separate experiment. Its manifest targets all eight listed Round variants at API level 3.0 and requests only accelerometer access. Its README describes a counter, a clock flash and automatic stop on timeout, screen-off or exit. The earlier build and synthetic tests were reported successful. Physical testing is pending.
-
-For the first preview, use [Zeus](https://docs.zepp.com/docs/guides/tools/cli/) and scan the QR code in Zepp on the paired phone. No phone service or cloud processing is planned.
-
-If the signal is repeatable, try a native Mini Program that looks for two short bursts separated by a quiet gap. Count once on the second burst and briefly ignore any rebound. Keep Start/Stop on the main screen and timing data in diagnostics.
+The [detector](lib/detector.js) compares adjacent three-axis readings to remove steady gravity. It looks for two impulses 160–480 ms apart with a quiet stretch between them. The [watch page](page/index.js) updates the count on the second impulse. A short cooldown suppresses repeats. These thresholds are starting estimates. The [tests](test/) use synthetic movement and simulated device events.
 
 | Measure | How to check it |
 | --- | --- |
@@ -50,9 +74,7 @@ If the signal is repeatable, try a native Mini Program that looks for two short 
 | Response <100 ms | Film fingers and screen together. At 120 fps, the first visible change must come fewer than 12 frames after the second contact. |
 | Extra drain ≤1 percentage point per day | Alternate comparable 24-hour days with Twice enabled and disabled. Match workouts, display settings and usage. A short trial cannot establish the daily cost. |
 
-The [rated 270 mAh battery](https://us.amazfit.com/products/active-2-round) gives a nominal budget of **2.7 mAh/day**, including any extra display time. A black screen that keeps the app running would still draw power. Any such experiment needs a separate decision.
-
-**Estimated effort** · Allow 30–60 minutes for the first watch trial, half a day to a day for a screen-on prototype, then 2–5 days of tuning if the signal is useful. Budget at least 1–2 weeks of comparable days to assess battery cost. Screen-off wake has no credible delivery date with the current APIs.
+The [rated 270 mAh battery](https://us.amazfit.com/products/active-2-round) gives a nominal budget of **2.7 mAh/day**, including any extra display time. Twice never holds a black page open to simulate sleep.
 
 </details>
 
