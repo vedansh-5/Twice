@@ -67,7 +67,9 @@ The build writes a multi-model `.zab` to `dist/`. The app ID is for local testin
 
 **Repeat the virtual watch trials** with `node --test --test-name-pattern="complete Low" test/page.test.js`. This runs the [watch page](page/index.js) against simulated sensors, timers and widgets. Across 8,232 ten-second trials, the test varies startup time, reaction time, pulse shape and sample rate. Each trial contains three synthetic pairs. No connected device is needed.
 
-**Black trial replay** · `node --test --test-name-pattern="black trials handle" test/page.test.js` checks 2,058 simulated runs with two 50 ms pulses spaced 160 ms apart. Each run must reveal the time once, stop the sensor and release the page timeout.
+**Black trial replay** · `node --test --test-name-pattern="black trials handle" test/page.test.js` runs 49,392 simulated trials at 24–26 Hz. It varies the pulse shape, adds light noise on all three axes and checks the 120–200 ms range in 10 ms steps. Single pinches and pairs 80 or 260 ms apart produced no reveals. Every trial must release the sensor and the page timeout.
+
+At 160 ms, all 4,116 synthetic pairs revealed the clock. At the edges, only 2,745 did at 120 ms and 2,676 at 200 ms. Sampling can put the measured interval just outside the accepted range. The model delivered readings in groups every 490–495 ms. At 160 ms spacing, the median wait from the second pulse to removing the black cover was **280 ms**. Only 524 reveals took less than 100 ms, even before rendering. Actual watch timing needs a physical test.
 
 **Read black trial logs over USB** · Open the Twice device log in [Zepp Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/) and start log collection. Tap **Logs** in Twice on the watch to replay stored summaries. With the Pixel connected and ADB available, run the following command.
 

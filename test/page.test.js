@@ -339,46 +339,92 @@ test('a replayed watch log round-trips through the read-only USB parser', t => {
   })
 })
 
-test('black trials handle repeated warm-ups, grouped gestures and clean exits', t => {
+// Offset the sensor clock and the first pinch independently. Time from the
+// second pulse to removal of the cover includes waiting for a batch, but
+// excludes device rendering. Never pass acquisition times to the watch.
+function blackTrial(t, hz, delay, offset, gap, smooth) {
   const arrivals = [492, 495, 490, 492, 491, 495, 493, 494]
-  let trials = 0
-  for (const hz of [24, 25, 26]) {
-    for (let delay = 0; delay < 490; delay += 35) {
-      for (let offset = 0; offset < 490; offset += 10) {
-        const started = Date.now()
-        const advance = ms => t.mock.timers.tick(started + ms - Date.now())
-        tap('Black 10s')
-        let delivery = delay, slot = 0, batch = 0, tick = 1000
-        for (let i = 0; i < 5 * hz; i++) {
-          const acquired = delay + i * (1000 / hz)
-          if (acquired >= delivery) {
-            delivery += arrivals[batch++ % arrivals.length]
-            slot = 0
-          }
-          const now = delivery + slot++
-          if (now >= tick) {
-            advance(tick)
-            if (tick === 2000) assert.ok(darkCover())
-            tick += 1000
-          }
-          advance(now)
-          if (!motion.running) break
-          const phase = acquired - 2250 - offset
-          const age = phase >= 160 ? phase - 160 : phase
-          motion.reading = { x: age >= 0 && age < 50 ? 180 : 0, y: 0, z: 981 }
-          motion.listener()
-          if (phase < 160 && tick >= 3000) assert.ok(darkCover())
-        }
-        assert.match(visible(), /08:07.*Double pinch/, [hz, delay, offset].join(' '))
-        assert.ok(!darkCover() && !motion.running && !motion.listener && !screen.listener)
-        assert.equal(timeout, null)
-        assert.equal(logs.filter(line => line.includes('end=pinch')).length, 1)
-        logs = []
-        trials++
-      }
+  const started = Date.now()
+  const advance = ms => t.mock.timers.tick(started + ms - Date.now())
+  const first = 2250 + offset
+  const second = first + gap
+  let seed = offset * 293 + delay + hz
+  function noise() {
+    seed = seed * 16807 % 2147483647
+    return (seed / 2147483647 - 0.5) * 12
+  }
+
+  tap('Black 10s')
+  let delivery = delay, slot = 0, batch = 0, tick = 1000
+  let latency = null
+  for (let i = 0; i < 5 * hz; i++) {
+    const acquired = delay + i * (1000 / hz)
+    if (acquired >= delivery) {
+      delivery += arrivals[batch++ % arrivals.length]
+      slot = 0
+    }
+    const now = delivery + slot++
+    if (now >= tick) {
+      advance(tick)
+      if (tick === 2000) assert.ok(darkCover())
+      tick += 1000
+    }
+    advance(now)
+    const age = acquired - (acquired >= second ? second : first)
+    const hit = age >= 0 && age < (smooth ? 80 : 50)
+    const level = hit ? (smooth ? 240 * Math.sin(Math.PI * age / 80) : 180) : 0
+    motion.reading = {
+      x: 0.48 * level + noise(), y: 0.64 * level + noise(), z: 981 + 0.6 * level + noise()
+    }
+    motion.listener()
+    if (now >= 2000 && !darkCover()) {
+      assert.ok(acquired >= second, 'Revealed before sampling a second pinch')
+      latency = now - second
+      advance(now + 1)
+      assert.match(visible(), /08:07.*Double pinch/)
+      break
     }
   }
-  t.diagnostic(trials + ' simulated black trials at 160 ms')
+  if (latency === null) darkCover().click_func()
+  assert.ok(!darkCover() && !motion.running && !motion.listener && !screen.listener)
+  assert.equal(timeout, null)
+  const reason = latency === null ? 'tap' : 'pinch'
+  assert.equal(logs.filter(line => line.includes('end=' + reason)).length, 1)
+  logs = []
+  return latency
+}
+
+test('black trials handle grouped gestures, out-of-range controls and clean exits', t => {
+  for (const gap of [Infinity, 80, 120, 130, 140, 150, 160, 170, 180, 190, 200, 260]) {
+    const delays = []
+    let attempts = 0
+    for (const smooth of [false, true]) {
+      for (const hz of [24, 25, 26]) {
+        for (let delay = 0; delay < 490; delay += 35) {
+          for (let offset = 0; offset < 490; offset += 10) {
+            const latency = blackTrial(t, hz, delay, offset, gap, smooth)
+            if (latency !== null) delays.push(latency)
+            attempts++
+          }
+        }
+      }
+    }
+    const name = gap === Infinity ? 'Single pinch' : gap + ' ms'
+    const result = name + ' · ' + delays.length + '/' + attempts + ' simulated reveals'
+    if (gap < 120 || gap > 200) {
+      assert.equal(delays.length, 0, name)
+      t.diagnostic(result)
+      continue
+    }
+    assert.ok(delays.length > 0, name)
+    if (gap >= 150 && gap <= 170) assert.ok(delays.length >= attempts * 0.95, name)
+    if (gap === 160) assert.equal(delays.length, attempts)
+    delays.sort((a, b) => a - b)
+    const middle = Math.floor(delays.length / 2)
+    const median = delays.length % 2 ? delays[middle] : (delays[middle - 1] + delays[middle]) / 2
+    const fast = delays.filter(ms => ms < 100).length
+    t.diagnostic(result + ', median ' + median + ' ms, ' + fast + ' under 100 ms')
+  }
 })
 
 test('offers a guide before the first run and keeps the sensor idle while reading', () => {
