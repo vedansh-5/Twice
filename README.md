@@ -2,7 +2,7 @@
 
 **Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. Touch your index finger and thumb together twice on the watch hand. If the watch picks up both movements, the count flashes mint.
 
-**Prototype** · Builds with Zeus. The illustration uses example data. On-wrist recognition, latency and battery cost are still unverified.
+**Prototype** · Installed through Zepp on an Active 2 Round. The illustration uses example data. On-wrist recognition, latency and battery cost are still unverified.
 
 **Screen-off wake is unsupported.** [Zepp blocks the accelerometer and gyroscope in background services](https://docs.zepp.com/docs/guides/framework/device/app-service/). Twice runs only while the app is open and the display is awake.
 
@@ -41,7 +41,11 @@ The build writes a multi-model `.zab` to `dist/`. The app ID is for local testin
 npm run preview:usb
 ```
 
-This builds Twice and serves only the watch package over a temporary USB connection. The server listens on the computer's loopback address. It stops after one hour or when you press Ctrl+C. This route is experimental. A successful file transfer still needs an install check in Zepp.
+This builds a preview package with ZPM and serves it over USB. It requires no web sign-in. The server listens on the computer's loopback address and stops after one hour or when you press Ctrl+C. Keep USB connected until Twice appears in Zepp.
+
+**On the phone** · In Zepp, tap **Profile → Settings → About** and tap the Zepp logo seven times to enable [Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/). With the watch connected, open **Device → General → Developer Mode → Mini Program → + → Scan**. Scan the terminal QR or use **Open Gallery** with a saved QR. Check that **Twice** appears under **Mini Program**, then open it on the watch.
+
+Tested with Zepp for Android 10.11.4. If Zepp reports a disconnected watch, return to **Device**, wait for sync to finish and try again. A release build from `npm run build` cannot be installed through this preview flow.
 
 **Wi-Fi** · Connect the phone and computer to the same network. Zeus may open a sign-in page, even for a local preview.
 
@@ -49,14 +53,12 @@ This builds Twice and serves only the watch package over a temporary USB connect
 npm run preview
 ```
 
-**On the phone** · If prompted, choose the matching Active 2 Round or Active 2 NFC (Round). In [Zepp Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/), choose **Scan** and scan the terminal QR. Keep the command running until installation finishes. If Developer Mode is hidden, tap the Zepp logo seven times under **Profile → Settings → About**.
-
 </details>
 
 <details>
 <summary><strong>Hardware and platform limits</strong></summary>
 
-The [Active 2 Round](https://us.amazfit.com/products/active-2-round) has a 466 × 466 display, an accelerometer, a gyroscope and an optical sensor. [Zepp lists](https://docs.zepp.com/docs/reference/related-resources/device-list/) Zepp OS 5.0 and API level 4.2 as the latest for this family. Check the installed level on firmware `7.26.0.3` in [Zepp Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/) before testing.
+The [Active 2 Round](https://us.amazfit.com/products/active-2-round) has a 466 × 466 display, an accelerometer, a gyroscope and an optical sensor. [Zepp lists](https://docs.zepp.com/docs/reference/related-resources/device-list/) Zepp OS 5.0 and API level 4.2 for this family. The test watch reported firmware `7.26.0.3`, API code `402` and device source `10092807` in Developer Mode.
 
 | Input | Access and limits |
 | --- | --- |

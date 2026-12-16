@@ -8,10 +8,12 @@
     "test": "node --test",
     "build": "zeus build",
     "preview": "zeus preview --local",
-    "preview:usb": "npm run build && node scripts/preview-usb.mjs"
+    "build:preview": "zpm preview --jsc bin --prune --compress --no-ip",
+    "preview:usb": "npm run build:preview && node scripts/preview-usb.mjs"
   },
   "devDependencies": {
     "@zeppos/zeus-cli": "1.10.3",
+    "@zeppos/zpm": "3.5.0",
     "qrcode-terminal": "0.12.0"
   }
 }
