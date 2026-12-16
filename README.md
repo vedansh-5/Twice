@@ -1,7 +1,7 @@
 ![Twice. An example of two pinches about 300 ms apart and one count on an awake watch.](docs/twice.svg)
 
 > [!WARNING]
-> **Watch testing is paused. Leave Twice closed.** On an Active 2 Round with firmware `7.26.0.3`, the watch restarted twice as a 30-second Normal trial ended in version `0.1.0`. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown.
+> **Watch testing is paused. Leave Twice closed.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials in version `0.1.0` ended with the Amazfit boot logo followed by the watch face. Neither Low nor Normal registered a double pinch. The cause of the restarts is unknown.
 
 **Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. The aim is to count two quick thumb-to-index contacts on the watch hand as one pair. The illustration uses example data.
 
@@ -14,6 +14,10 @@
 - **Recognition** needs measured callback timing and motion data before tuning. Accuracy, latency, daily battery cost and the effect on health tracking are unknown.
 
 ## Trial diagnostics
+
+![Software preview of the starting screen, the gesture guide and example results.](docs/screens.svg)
+
+The revised interface is a software preview. A ring shows the time left. **Ready** requires recent sensor data. **Stats** replaces the guide after a trial and keeps the sampling mode used for that run.
 
 | Stats | Meaning |
 | --- | --- |

@@ -92,11 +92,13 @@
       <circle r="175" fill="#101314" stroke="#090d0f" stroke-width="3"/>
       <circle r="170" fill="none" stroke="#879499" stroke-width="4" stroke-dasharray="1.3 16.5024" opacity=".68"/>
       <circle r="163" fill="#010203" stroke="#30393a"/>
+      <circle r="158" fill="none" stroke="#192627" stroke-width="4"/>
+      <circle r="158" transform="rotate(-90)" fill="none" stroke="#64ffe2" stroke-width="4" stroke-linecap="round" stroke-dasharray="695 298"/>
       <g text-anchor="middle">
-        <text y="-117" font-size="21" fill="#64ffe2">Twice&#160;&#160; 28s</text>
+        <text y="-119" font-size="21" fill="#64ffe2">21s left</text>
         <text y="-36" font-size="85" font-weight="500" letter-spacing="-3" fill="#64ffe2">01</text>
         <text y="7" font-size="21" fill="#a1b9b9">Double pinch</text>
-        <text y="57" font-size="20" fill="#a1b9b9">Low&#160;&#160; 25 Hz</text>
+        <text y="57" font-size="20" fill="#a1b9b9">Low&#160;&#160; 50 Hz</text>
         <rect x="-81" y="83" width="162" height="52" rx="26" fill="#64ffe2"/>
         <text y="117" font-size="22" font-weight="500" fill="#06251f">Stop</text>
       </g>
