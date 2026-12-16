@@ -1,7 +1,7 @@
 package dev.vedansh.twice;
 
 final class Rhythm {
-    static final int TARGET_MS = 300;
+    static final int TARGET_MS = 150;
     static final int TIMEOUT_MS = 1500;
     private long first = -1;
 

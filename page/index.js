@@ -95,11 +95,12 @@ function buildTrial() {
       summary.setProperty(prop.TEXT, detector ? 'No samples' : 'Wait for Ready')
       const lines = detector
         ? ['No motion readings', 'received in Low mode.', 'Rate and peak are', 'unavailable.']
-        : ['On your watch hand,', 'touch thumb to index', 'twice, 300 ms apart.', 'Keep your wrist still.']
+        : ['On your watch hand,', 'touch thumb to index', 'twice, 150 ms apart.', 'Keep your wrist still.']
       tips.forEach((tip, i) => tip.setProperty(prop.TEXT, lines[i]))
       return
     }
-    summary.setProperty(prop.TEXT, count + (count === 1 ? ' pair' : ' pairs') + '   Low')
+    const flow = detector.bursts ? 'Bursts' : detector.hasGaps ? 'Gaps' : 'Low'
+    summary.setProperty(prop.TEXT, count + (count === 1 ? ' pair' : ' pairs') + '   ' + flow)
     const values = [
       rate() + ' Hz', detector.longestGap + ' ms',
       Math.round(Math.sqrt(detector.peakSquared)) + ' cm/s²',
@@ -125,7 +126,7 @@ function buildTrial() {
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return
     const gap = detector.sample(now, x, y, z)
     if (!gap) return
-    interval = gap
+    interval = detector.period ? '~' + gap : gap
     count++
     total.setProperty(prop.TEXT, (count < 10 ? '0' : '') + count)
     total.setProperty(prop.COLOR, MINT)
@@ -140,7 +141,11 @@ function buildTrial() {
   function updateStatus(now) {
     const receiving = detector.receiving(now)
     if (flash == null) {
-      const status = !receiving ? 'Waiting for sensor' : now < detector.armedAt ? 'Hold still' : 'Ready'
+      let status = 'Ready'
+      if (!detector.samples) status = 'Waiting for sensor'
+      else if (!receiving) status = 'Sensor paused'
+      else if (now < detector.armedAt) status = 'Hold still'
+      else if (detector.slow(now)) status = 'Slow samples'
       hint.setProperty(prop.TEXT, status)
     }
     const hz = receiving && detector.samples > 1 ? '   ' + rate(now - started) + ' Hz' : ''

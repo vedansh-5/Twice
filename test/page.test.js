@@ -72,7 +72,7 @@ beforeEach(t => {
 
 test('offers a guide before the first run and keeps the sensor idle while reading', () => {
   tap('Guide')
-  assert.match(visible(), /Ready.*thumb.*300 ms/i)
+  assert.match(visible(), /Ready.*thumb.*150 ms/i)
   assert.doesNotMatch(visible(), /Start 10s|Stats/)
   assert.deepEqual(widgets.filter(w => w.visible && w.click_func).map(w => w.text), ['Back'])
   tap('Back')
@@ -115,7 +115,7 @@ test('waits for a fresh stream before saying Ready and stops showing Ready if it
   }
   assert.match(visible(), /Ready/)
   t.mock.timers.tick(1000)
-  assert.match(visible(), /Waiting for sensor/)
+  assert.match(visible(), /Sensor paused/)
   assert.doesNotMatch(visible(), /Ready|Hz/)
 })
 
@@ -125,9 +125,9 @@ test('waits for Start, displays one pair immediately and preserves diagnostics o
   assert.equal(motion.mode, 1)
   assert.equal(motion.running, true)
   assert.ok(timeout >= 10000)
-  for (let ms = 0; ms <= 900; ms += 20) {
-    if (ms) t.mock.timers.tick(20)
-    motion.reading = { x: ms === 600 || ms === 900 ? 150 : 0, y: 0, z: 981 }
+  for (let ms = 0; ms <= 750; ms += 10) {
+    if (ms) t.mock.timers.tick(10)
+    motion.reading = { x: ms === 600 || ms === 750 ? 150 : 0, y: 0, z: 981 }
     motion.listener()
   }
   assert.match(visible(), /01.*Double pinch/)
@@ -136,8 +136,8 @@ test('waits for Start, displays one pair immediately and preserves diagnostics o
   assert.equal(timeout, null)
   tap('Stats')
   assert.match(visible(), /1 pair.*Low/)
-  assert.match(visible(), /50 Hz/)
-  assert.match(visible(), /300 ms/)
+  assert.match(visible(), /100 Hz/)
+  assert.match(visible(), /150 ms/)
   assert.match(visible(), /150 cm\/s²/)
   assert.doesNotMatch(visible(), /Start 10s/)
   tap('Back')
@@ -265,4 +265,34 @@ test('still releases the sensor and display if a listener fails to detach', () =
   assert.equal(screen.listener, null)
   assert.equal(timeout, null)
   assert.match(visible(), /Sensor error/)
+})
+
+test('regular groups of readings stay visible and distinguish estimated timing', t => {
+  tap('Start 10s')
+  for (let batch = 0; batch < 6; batch++) {
+    for (let i = 0; i < 12; i++) {
+      motion.reading = { x: batch === 5 && (i === 3 || i === 7) ? 150 : 0, y: 0, z: 981 }
+      motion.listener()
+    }
+    if (batch < 5) t.mock.timers.tick(491)
+  }
+  assert.match(visible(), /01.*Double pinch/)
+  tap('Stop')
+  tap('Stats')
+  assert.match(visible(), /Bursts/)
+  assert.match(visible(), /491 ms/)
+  assert.match(visible(), /~164 ms/)
+})
+
+test('a sparse stream reports gaps rather than inviting a pinch it cannot see', t => {
+  tap('Start 10s')
+  for (const x of [0, 50, 120]) {
+    motion.reading = { x, y: 0, z: 981 }
+    motion.listener()
+    t.mock.timers.tick(491)
+  }
+  assert.match(visible(), /Slow samples/)
+  tap('Stop')
+  tap('Stats')
+  assert.match(visible(), /Gaps.*491 ms.*70 cm\/s²/)
 })
