@@ -26,14 +26,16 @@
     <circle cx="233" cy="233" r="233" fill="black"/>
     <text xml:space="preserve" x="233" y="62.85" text-anchor="middle" fill="#64ffe2" font-size="31" font-weight="500">Last trial</text>
     <text xml:space="preserve" x="233" y="114.2" text-anchor="middle" fill="#f4faf9" font-size="32" font-weight="500">1 pair   Low</text>
-    <text xml:space="preserve" x="66" y="170.6" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Rate</text>
-    <text xml:space="preserve" x="400" y="171.3" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">25 Hz</text>
-    <text xml:space="preserve" x="66" y="217.6" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Max gap</text>
-    <text xml:space="preserve" x="400" y="218.3" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">40 ms</text>
-    <text xml:space="preserve" x="66" y="264.6" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Peak</text>
-    <text xml:space="preserve" x="400" y="265.3" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">150 cm/s²</text>
-    <text xml:space="preserve" x="66" y="311.6" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Last pair</text>
-    <text xml:space="preserve" x="400" y="312.3" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">160 ms</text>
+    <text xml:space="preserve" x="66" y="157.1" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Rate</text>
+    <text xml:space="preserve" x="400" y="157.8" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">25 Hz</text>
+    <text xml:space="preserve" x="66" y="197.1" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Max gap</text>
+    <text xml:space="preserve" x="400" y="197.8" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">40 ms</text>
+    <text xml:space="preserve" x="66" y="237.1" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Peak</text>
+    <text xml:space="preserve" x="400" y="237.8" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">150 cm/s²</text>
+    <text xml:space="preserve" x="66" y="277.1" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Pulses</text>
+    <text xml:space="preserve" x="400" y="277.8" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">2</text>
+    <text xml:space="preserve" x="66" y="317.1" text-anchor="start" fill="#a1b9b9" font-size="26" font-weight="400">Last pair</text>
+    <text xml:space="preserve" x="400" y="317.8" text-anchor="end" fill="#f4faf9" font-size="28" font-weight="400">160 ms</text>
     <rect x="112" y="350" width="242" height="74" rx="37" fill="#64ffe2"/>
     <text xml:space="preserve" x="233" y="398.2" text-anchor="middle" fill="#06251f" font-size="32" font-weight="500">Back</text>
   </g>

@@ -388,3 +388,32 @@ test('a listener retry error releases the sensor rather than retrying in a loop'
   assert.equal(timeout, null)
   assert.match(visible(), /Sensor error/)
 })
+
+test('shows individual pulses when only one qualifying movement reached the detector', t => {
+  tap('Start 10s')
+  for (let i = 0; i < 25; i++) {
+    motion.reading = { x: i === 16 ? 180 : 0, y: 0, z: 981 }
+    motion.listener()
+    t.mock.timers.tick(40)
+  }
+  tap('Stop')
+  tap('Stats')
+  assert.match(visible(), /0 pairs.*Pulses \| 1.*Last pair \| None/)
+})
+
+test('adjacent deliveries can each contain one complete pair without shortening the second flash', t => {
+  tap('Start 10s')
+  for (let group = 0; group < 6; group++) {
+    if (group) t.mock.timers.tick(480)
+    for (let i = 0; i < 12; i++) {
+      const hit = (group === 4 && (i === 1 || i === 5)) || (group === 5 && (i === 7 || i === 11))
+      motion.reading = { x: hit ? 170 : 0, y: 0, z: 981 }
+      motion.listener()
+    }
+  }
+  t.mock.timers.tick(100)
+  assert.match(visible(), /02.*Double pinch/)
+  tap('Stop')
+  tap('Stats')
+  assert.match(visible(), /2 pairs.*Bursts.*Pulses \| 4.*~160 ms/)
+})

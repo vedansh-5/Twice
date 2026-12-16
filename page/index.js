@@ -53,11 +53,11 @@ function buildTrial() {
   const live = label(277, 54, 28, MUTED)
   const summary = label(78, 50, 32, WHITE)
   const tips = [133, 178, 223, 268].map(y => label(y, 45, 28, WHITE))
-  const rows = ['Rate', 'Max gap', 'Peak', 'Last pair'].map((name, i) => {
-    const y = 139 + i * 47
+  const rows = ['Rate', 'Max gap', 'Peak', 'Pulses', 'Last pair'].map((name, i) => {
+    const y = 128 + i * 40
     return [
-      label(y, 45, 26, MUTED, name, 66, 125, align.LEFT),
-      label(y, 45, 28, WHITE, '', 192, 208, align.RIGHT)
+      label(y, 40, 26, MUTED, name, 66, 125, align.LEFT),
+      label(y, 40, 28, WHITE, '', 192, 208, align.RIGHT)
     ]
   })
   const details = button(112, 270, 242, 66, 'Guide', () => showDetails(true))
@@ -103,6 +103,7 @@ function buildTrial() {
     const values = [
       detector.rateHz + ' Hz', detector.longestGap + ' ms',
       Math.round(Math.sqrt(detector.peakSquared)) + ' cm/s²',
+      String(detector.pulses),
       interval ? interval + ' ms' : 'None'
     ]
     rows.forEach((row, i) => row[1].setProperty(prop.TEXT, values[i]))
@@ -131,6 +132,7 @@ function buildTrial() {
     total.setProperty(prop.TEXT, (count < 10 ? '0' : '') + count)
     total.setProperty(prop.COLOR, MINT)
     hint.setProperty(prop.TEXT, 'Double pinch')
+    if (flash != null) clearTimeout(flash)
     flash = setTimeout(() => {
       flash = null
       total.setProperty(prop.COLOR, WHITE)
