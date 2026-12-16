@@ -5,9 +5,9 @@ import { Detector } from '../lib/detector.js'
 // Model acquisition and delivery separately. The sensor takes regular
 // readings, but the app receives them together about twice per second.
 // These inputs are synthetic. No capture timestamps reach the detector.
-function trial(hz, offset, gap, width = 50) {
+function trial(hz, offset, gap, width = 50, smooth = false, ready = 3200) {
   const d = new Detector()
-  const start = 3200 + offset
+  const start = ready + offset
   const arrivals = [492, 495, 490, 492, 491, 495, 493, 494]
   const matches = []
   const sampled = []
@@ -15,7 +15,7 @@ function trial(hz, offset, gap, width = 50) {
   let seed = 289 * offset + 2
   function noise() {
     seed = seed * 16807 % 2147483647
-    return (seed / 2147483647 - 0.5) * 10
+    return (seed / 2147483647 - 0.5) * (smooth ? 24 : 10)
   }
   for (let i = 0; i < 5 * hz; i++) {
     const t = i * (1000 / hz)
@@ -24,12 +24,16 @@ function trial(hz, offset, gap, width = 50) {
       slot = 0
     }
     const n = t >= start + gap ? 1 : 0
-    const age = t - start - n * gap
+    const age = t - start - (n ? gap : 0)
     const hit = age >= 0 && age < width
     if (hit && sampled[n] == null) sampled[n] = t
-    const result = d.sample(arrival + slot++, 96 * hit + noise(), 128 * hit + noise(), 981 + 120 * hit + noise())
+    const level = hit ? (smooth ? 240 * Math.sin(Math.PI * age / width) : 200) : 0
+    const result = d.sample(arrival + slot++,
+      0.48 * level + noise(), 0.64 * level + noise(), 981 + 0.6 * level + noise())
     if (result) matches.push(result)
   }
+  assert.equal(sampled.length, Number.isFinite(gap) ? 2 : 1)
+  assert.ok(Number.isFinite(sampled[0]))
   return { matches, sampledGap: Math.round(sampled[1] - sampled[0]) }
 }
 
@@ -53,5 +57,21 @@ test('variable deliveries reject single holds, rapid rebounds and widely spaced 
       const { matches } = trial(25, offset, gap, gap === Infinity ? 160 : 50)
       assert.deepEqual(matches, [])
     }
+  }
+})
+
+test('two smooth 80 ms pulses at 150 ms spacing survive uneven delivery with light noise', () => {
+  for (let offset = 0; offset < 492; offset++) {
+    const { matches } = trial(25, offset, 150, 80, true)
+    assert.equal(matches.length, 1, 'offset ' + offset)
+    assert.ok(matches[0] >= 120 && matches[0] <= 200)
+    assert.deepEqual(trial(25, offset, Infinity, 80, true).matches, [])
+  }
+})
+
+test('the first 150 ms pair after Ready uses only complete delivery intervals', () => {
+  for (let offset = 0; offset < 492; offset++) {
+    const { matches, sampledGap } = trial(25, offset, 150, 50, false, 2000)
+    assert.deepEqual(matches, [sampledGap], 'offset ' + offset)
   }
 })

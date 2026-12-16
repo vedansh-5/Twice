@@ -361,6 +361,39 @@ test('a regular stream never triggers a listener retry, including at 493 ms batc
   }
 })
 
+test('waits for timing confirmation before showing Ready or a burst rate', t => {
+  tap('Start 10s')
+  function group(delay) {
+    t.mock.timers.tick(delay)
+    for (let i = 0; i < 12; i++) {
+      motion.reading = { x: 0, y: 0, z: 981 }
+      motion.listener()
+    }
+  }
+  group(492)
+  group(495)
+  t.mock.timers.tick(13)
+  assert.doesNotMatch(visible(), /Ready|Hz/)
+  assert.match(visible(), /Hold still/)
+  group(477)
+  group(492)
+  t.mock.timers.tick(31)
+  assert.match(visible(), /Ready.*24 Hz/)
+})
+
+test('early Stats omits an inflated rate from a single unconfirmed group', t => {
+  tap('Start 10s')
+  for (let i = 0; i < 12; i++) {
+    motion.reading = { x: 0, y: 0, z: 981 }
+    motion.listener()
+    t.mock.timers.tick(1)
+  }
+  tap('Stop')
+  tap('Stats')
+  assert.match(visible(), /Rate \| Unknown/)
+  assert.doesNotMatch(visible(), /Hz/)
+})
+
 test('shows the timing window before starting and rearms after a silent trial', t => {
   assert.match(visible(), /120-200 ms/)
   tap('Start 10s')
@@ -416,4 +449,78 @@ test('adjacent deliveries can each contain one complete pair without shortening 
   tap('Stop')
   tap('Stats')
   assert.match(visible(), /2 pairs.*Bursts.*Pulses \| 4.*~160 ms/)
+})
+
+// Exercise the real page for an entire trial. Three synthetic pairs start
+// two seconds apart, once Ready appears. Acquisition and delivery differ.
+function fullTrial(t, hz, delay, reaction, gap, smooth) {
+  const arrivals = [492, 495, 490, 492, 491, 495, 493, 494]
+  const started = Date.now()
+  tap('Start 10s')
+  const total = widgets.find(w => w.text === '00' && w.visible)
+  const contacts = []
+  let expected = 0
+  let delivery = delay, slot = 0, batch = 0, nextTick = 1000
+  const advance = ms => t.mock.timers.tick(started + ms - Date.now())
+  for (let i = 0; i < 10 * hz; i++) {
+    const acquired = delay + i * (1000 / hz)
+    if (acquired >= delivery) {
+      delivery += arrivals[batch++ % arrivals.length]
+      slot = 0
+    }
+    const now = delivery + slot++
+    if (now >= 10000) break
+    if (now >= nextTick) {
+      advance(nextTick)
+      if (nextTick === 2000) assert.match(visible(), /Ready/)
+      nextTick += 1000
+    }
+    advance(now)
+    const elapsed = acquired - 2000 - reaction
+    const phase = elapsed % 2000
+    const age = phase >= gap ? phase - gap : phase
+    const hit = elapsed >= 0 && elapsed < 6000 && age < (smooth ? 80 : 50)
+    const x = hit ? (smooth ? 240 * Math.sin(Math.PI * age / 80) : 180) : 0
+    const index = 2 * Math.floor(elapsed / 2000) + Number(phase >= gap)
+    if (x >= 120 && contacts[index] == null) {
+      contacts[index] = acquired
+      if (index % 2) {
+        const sampledGap = Math.round(acquired - contacts[index - 1])
+        if (sampledGap >= 120 && sampledGap <= 200) expected++
+      } else {
+        assert.equal(Number(total.text), expected)
+      }
+    }
+    motion.reading = { x, y: 0, z: 981 }
+    motion.listener()
+  }
+  advance(10000)
+  assert.equal(motion.running, false)
+  assert.equal(motion.listener, null)
+  assert.equal(screen.listener, null)
+  assert.equal(timeout, null)
+  const count = Number(total.text)
+  assert.equal(contacts.length, 6)
+  assert.equal(count, expected)
+  tap('Stats')
+  assert.ok(visible().includes(count + ' pairs   Bursts'))
+  tap('Back')
+  return count
+}
+
+test('complete Low trials count once per sampled pair and always release the sensor', t => {
+  for (const gap of [150, 160]) {
+    let hits = 0, attempts = 0
+    for (const hz of [24, 25, 26]) {
+      for (const smooth of [false, true]) {
+        for (let delay = 0; delay < 490; delay += 35) {
+          for (let reaction = 0; reaction < 490; reaction += 10) {
+            hits += fullTrial(t, hz, delay, reaction, gap, smooth)
+            attempts += 3
+          }
+        }
+      }
+    }
+    t.diagnostic(gap + ' ms, ' + hits + '/' + attempts + ' synthetic pairs counted')
+  }
 })
