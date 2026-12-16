@@ -1,9 +1,17 @@
 package dev.vedansh.twice;
 
 final class Rhythm {
-    static final int TARGET_MS = 150;
+    static final int MIN_MS = 120;
+    static final int MAX_MS = 200;
+    static final String RANGE = MIN_MS + "–" + MAX_MS;
     static final int TIMEOUT_MS = 1500;
     private long first = -1;
+
+    static String feedback(long gap) {
+        if (gap < MIN_MS) return (MIN_MS - gap) + " ms too fast";
+        if (gap > MAX_MS) return (gap - MAX_MS) + " ms too slow";
+        return "In range";
+    }
 
     // Return zero for the first contact of a new pair.
     long tap(long time) {

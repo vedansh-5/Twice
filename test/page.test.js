@@ -72,7 +72,7 @@ beforeEach(t => {
 
 test('offers a guide before the first run and keeps the sensor idle while reading', () => {
   tap('Guide')
-  assert.match(visible(), /Ready.*thumb.*150 ms/i)
+  assert.match(visible(), /Ready.*thumb.*120-200 ms/i)
   assert.doesNotMatch(visible(), /Start 10s|Stats/)
   assert.deepEqual(widgets.filter(w => w.visible && w.click_func).map(w => w.text), ['Back'])
   tap('Back')
@@ -88,14 +88,16 @@ test('counts down only during the trial and explains missing samples', t => {
   assert.match(visible(), /10s left.*Hold still/)
   assert.doesNotMatch(visible(), /Guide|Stats|Start 10s/)
   const startAngle = ring().end_angle
-  t.mock.timers.tick(5000)
-  assert.match(visible(), /5s left.*Waiting for sensor/)
-  assert.equal(startAngle - ring().end_angle, 180)
-  t.mock.timers.tick(5000)
+  t.mock.timers.tick(1000)
+  assert.match(visible(), /9s left.*Waiting for sensor/)
+  t.mock.timers.tick(1000)
+  assert.match(visible(), /8s left.*Retrying sensor/)
+  assert.equal(startAngle - ring().end_angle, 72)
+  t.mock.timers.tick(2000)
   assert.ok(!ring())
   assert.match(visible(), /No samples/)
   tap('Stats')
-  assert.match(visible(), /No samples.*Low mode.*unavailable/i)
+  assert.match(visible(), /No samples.*No sensor events/i)
   assert.doesNotMatch(visible(), /0 Hz|0 ms/)
   tap('Back')
   tap('Start 10s')
@@ -216,6 +218,8 @@ test('offers only a short Low check and stops at ten seconds', t => {
   tap('Start 10s')
   assert.equal(motion.mode, 1)
   assert.equal(timeout, 11000)
+  motion.reading = { x: 0, y: 0, z: 981 }
+  motion.listener()
   t.mock.timers.tick(9999)
   assert.equal(motion.running, true)
   t.mock.timers.tick(1)
@@ -295,4 +299,92 @@ test('a sparse stream reports gaps rather than inviting a pinch it cannot see', 
   tap('Stop')
   tap('Stats')
   assert.match(visible(), /Gaps.*491 ms.*70 cm\/s²/)
+})
+
+test('a silent start retries the listener once and releases everything after four seconds', t => {
+  tap('Start 10s')
+  const listen = t.mock.method(motion, 'onChange')
+  const start = t.mock.method(motion, 'start')
+  const stop = t.mock.method(motion, 'stop')
+  t.mock.timers.tick(1999)
+  assert.equal(listen.mock.callCount(), 0)
+  t.mock.timers.tick(1)
+  assert.equal(listen.mock.callCount(), 1)
+  assert.equal(start.mock.callCount(), 0)
+  assert.equal(stop.mock.callCount(), 0)
+  t.mock.timers.tick(2000)
+  assert.equal(listen.mock.callCount(), 1)
+  assert.equal(stop.mock.callCount(), 1)
+  assert.equal(timeout, null)
+  assert.equal(screen.listener, null)
+  assert.equal(motion.listener, null)
+})
+
+test('ignores the retired listener and recovers on valid samples without extending the trial', t => {
+  tap('Start 10s')
+  const stale = motion.listener
+  t.mock.timers.tick(2000)
+  motion.getCurrent = () => assert.fail('retired listener')
+  stale()
+  motion.getCurrent = () => ({ x: 0, y: 0, z: 981 })
+  for (let i = 0; i < 25; i++) {
+    motion.listener()
+    t.mock.timers.tick(40)
+  }
+  assert.match(visible(), /Ready/)
+  tap('Stop')
+  tap('Stats')
+  assert.match(visible(), /25 Hz/)
+})
+
+test('describes invalid callbacks separately from a silent sensor', t => {
+  tap('Start 10s')
+  motion.reading = { x: 0, y: 0 }
+  motion.listener()
+  t.mock.timers.tick(2000)
+  t.mock.timers.tick(2000)
+  tap('Stats')
+  assert.match(visible(), /Invalid readings/)
+})
+
+test('a regular stream never triggers a listener retry, including at 493 ms batch gaps', t => {
+  tap('Start 10s')
+  const listener = motion.listener
+  for (let batch = 0; batch < 11; batch++) {
+    for (let i = 0; i < 12; i++) {
+      motion.reading = { x: 0, y: 0, z: 981 }
+      motion.listener()
+    }
+    t.mock.timers.tick(493)
+    assert.equal(motion.listener, listener)
+    if (batch > 3) assert.match(visible(), /Ready/)
+  }
+})
+
+test('shows the timing window before starting and rearms after a silent trial', t => {
+  assert.match(visible(), /120-200 ms/)
+  tap('Start 10s')
+  const sensor = motion
+  t.mock.timers.tick(2000)
+  t.mock.timers.tick(2000)
+  assert.equal(motion.running, false)
+  tap('Start 10s')
+  assert.equal(motion, sensor)
+  motion.reading = { x: 0, y: 0, z: 981 }
+  for (let i = 0; i < 50; i++) {
+    motion.listener()
+    t.mock.timers.tick(40)
+  }
+  assert.match(visible(), /Ready.*25 Hz/)
+  tap('Stop')
+  assert.equal(motion.listener, null)
+})
+
+test('a listener retry error releases the sensor rather than retrying in a loop', t => {
+  tap('Start 10s')
+  motion.onChange = () => { throw new Error('listener unavailable') }
+  t.mock.timers.tick(2000)
+  assert.equal(motion.running, false)
+  assert.equal(timeout, null)
+  assert.match(visible(), /Sensor error/)
 })

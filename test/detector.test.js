@@ -142,3 +142,26 @@ test('duplicated values in a batch do not become pinches and live timestamps res
   for (let t = 2310; t < 2450; t += 10) d.sample(t, 0, 0, 981)
   assert.equal(d.sample(2450, ...tap), 150)
 })
+
+test('120–200 ms is inclusive and excludes both adjacent milliseconds', () => {
+  for (const gap of [100, 119, 120, 135, 150, 180, 200, 201, 210]) {
+    const matches = replay({ 600: tap, [600 + gap]: tap }, 1)
+    assert.deepEqual(matches, gap >= 120 && gap <= 200 ? [[600 + gap, gap]] : [])
+  }
+})
+
+test('a large start movement is separate from a later pair in delayed readings', () => {
+  const d = new Detector()
+  const matches = []
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 12; j++) {
+      const x = i === 0 && j === 2 ? 1108 : i === 5 && (j === 3 || j === 6) ? 150 : 0
+      const gap = d.sample(493 * i, x, 0, 981)
+      if (gap) matches.push(gap)
+    }
+  }
+  assert.deepEqual(matches, [123])
+  assert.equal(d.bursts, true)
+  assert.equal(d.longestGap, 493)
+  assert.equal(Math.sqrt(d.peakSquared), 1108)
+})
