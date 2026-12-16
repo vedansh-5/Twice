@@ -38,9 +38,9 @@ globalThis.watch = {
     resetPageBrightTime() { timeout = null; return 0 }
   },
   ui: {
-    createWidget, widget: { TEXT: 1, BUTTON: 2 },
+    createWidget, widget: { TEXT: 1, BUTTON: 2, ARC: 3 },
     prop: { MORE: 'more', TEXT: 'text', COLOR: 'color', VISIBLE: 'visible' },
-    align: { CENTER_H: 1, CENTER_V: 2 }
+    align: { CENTER_H: 1, CENTER_V: 2, LEFT: 3, RIGHT: 4 }
   }
 }
 registerHooks({
@@ -70,6 +70,55 @@ beforeEach(t => {
   t.after(() => page.onDestroy())
 })
 
+test('offers a guide before the first run and keeps the sensor idle while reading', () => {
+  tap('Guide')
+  assert.match(visible(), /Ready.*thumb.*300 ms/i)
+  assert.doesNotMatch(visible(), /Start 30s|Stats/)
+  assert.deepEqual(widgets.filter(w => w.visible && w.click_func).map(w => w.text), ['Back'])
+  tap('Back')
+  assert.match(visible(), /Start 30s/)
+  assert.equal(motion, null)
+  assert.equal(timeout, null)
+})
+
+test('counts down only during the trial and explains missing samples', t => {
+  const ring = () => widgets.find(w => w.visible && w.type === watch.ui.widget.ARC && w.color === 0x64ffe2)
+  assert.ok(!ring())
+  tap('Start 30s')
+  assert.match(visible(), /30s left.*Hold still/)
+  assert.doesNotMatch(visible(), /Guide|Stats|Start 30s/)
+  const startAngle = ring().end_angle
+  t.mock.timers.tick(15000)
+  assert.match(visible(), /15s left.*Waiting for sensor/)
+  assert.equal(startAngle - ring().end_angle, 180)
+  t.mock.timers.tick(15000)
+  assert.ok(!ring())
+  assert.match(visible(), /No samples/)
+  tap('Stats')
+  assert.match(visible(), /No samples.*Low mode.*unavailable/i)
+  assert.doesNotMatch(visible(), /0 Hz|0 ms/)
+  tap('Back')
+  tap('Start 30s')
+  assert.equal(ring().end_angle, startAngle)
+})
+
+test('waits for a fresh stream before saying Ready and stops showing Ready if it stalls', t => {
+  tap('Start 30s')
+  motion.reading = { x: 0, y: 0, z: 981 }
+  t.mock.timers.tick(950)
+  motion.listener()
+  t.mock.timers.tick(50)
+  assert.match(visible(), /Hold still/)
+  for (let i = 0; i < 10; i++) {
+    motion.listener()
+    t.mock.timers.tick(100)
+  }
+  assert.match(visible(), /Ready/)
+  t.mock.timers.tick(1000)
+  assert.match(visible(), /Waiting for sensor/)
+  assert.doesNotMatch(visible(), /Ready|Hz/)
+})
+
 test('waits for Start, displays one pair immediately and preserves diagnostics on Stop', t => {
   assert.ok(!motion?.running)
   tap('Low')
@@ -86,10 +135,13 @@ test('waits for Start, displays one pair immediately and preserves diagnostics o
   tap('Stop')
   assert.equal(motion.running, false)
   assert.equal(timeout, null)
+  tap('Normal')
   tap('Stats')
+  assert.match(visible(), /1 pair.*Normal/)
   assert.match(visible(), /50 Hz/)
   assert.match(visible(), /300 ms/)
-  assert.match(visible(), /150/)
+  assert.match(visible(), /150 cm\/s²/)
+  assert.doesNotMatch(visible(), /Start 30s/)
   tap('Back')
   tap('Start 30s')
   assert.match(visible(), /00/)
