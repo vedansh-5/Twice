@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title description">
   <title id="title">Twice · Double pinch on the Amazfit Active 2 Round</title>
-  <desc id="description">Example trial. Two fingertip contacts about 300 milliseconds apart produce one count on a watch with its screen already on. The trace and sample rate are illustrative.</desc>
+  <desc id="description">Example trial. Two fingertip contacts about 150 milliseconds apart produce one count on a watch with its screen already on. The trace and sample rate are illustrative.</desc>
   <defs>
     <radialGradient id="back" cx="80%" cy="40%" r="78%">
       <stop stop-color="#193d3c"/>
@@ -70,7 +70,7 @@
     <text x="68" y="243" font-size="30" fill="#c6d8d8">Double pinch timing</text>
     <g transform="translate(0 352)">
       <path d="M185 -54v-12h88m116 0h88v12" fill="none" stroke="#608783" stroke-width="1.5"/>
-      <text x="331" y="-58" font-size="23" font-weight="500" fill="#8cfce2" text-anchor="middle">~300 ms</text>
+      <text x="331" y="-58" font-size="23" font-weight="500" fill="#8cfce2" text-anchor="middle">~150 ms</text>
       <rect x="65" y="36" width="590" height="10" fill="url(#ticks)" opacity=".62"/>
       <path d="M65 0 H142q7 0 11 -5l5 -5 10 21 8 -21 9 -33 12 70 12 -39 10 18 9 -8 9 2
                H434q7 0 11 -5l5 -5 10 21 8 -21 9 -33 12 70 12 -39 10 18 9 -8 9 2 H670"
@@ -98,7 +98,7 @@
         <text y="-119" font-size="21" fill="#64ffe2">7s left</text>
         <text y="-36" font-size="85" font-weight="500" letter-spacing="-3" fill="#64ffe2">01</text>
         <text y="7" font-size="21" fill="#a1b9b9">Double pinch</text>
-        <text y="57" font-size="20" fill="#a1b9b9">Low&#160;&#160; 50 Hz</text>
+        <text y="57" font-size="20" fill="#a1b9b9">Low&#160;&#160; 100 Hz</text>
         <rect x="-81" y="83" width="162" height="52" rx="26" fill="#64ffe2"/>
         <text y="117" font-size="22" font-weight="500" fill="#06251f">Stop</text>
       </g>

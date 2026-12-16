@@ -24,7 +24,7 @@ function sampledPairs(period, width) {
   for (let offset = 0; offset < period; offset++) {
     const readings = {}
     let seen = 0
-    for (const start of [1000 + offset, 1300 + offset]) {
+    for (const start of [1000 + offset, 1150 + offset]) {
       const first = Math.ceil(start / period) * period
       if (first < start + width) seen++
       for (let t = first; t < start + width; t += period) readings[t] = tap
@@ -38,20 +38,18 @@ function sampledPairs(period, width) {
 }
 
 test('reports the interval on the second impulse without waiting for a third', () => {
-  assert.deepEqual(replay({ 600: tap, 900: tap }), [[900, 300]])
+  assert.deepEqual(replay({ 600: tap, 750: tap }, 10), [[750, 150]])
 })
 
 test('uses elapsed time and all three axes at different callback rates', () => {
-  const impulses = { 600: [0, -140, 981], 900: [0, 0, 820] }
-  for (const step of [10, 20, 50, 100]) {
-    assert.deepEqual(replay(impulses, step), [[900, 300]])
+  const impulses = { 600: [0, -140, 981], 760: [0, 0, 820] }
+  for (const step of [10, 20, 40]) {
+    assert.deepEqual(replay(impulses, step), [[760, 160]])
   }
 })
 
-test('a single captured pulse cannot count as a pair when the other falls between samples', () => {
-  // Each 20 ms pulse is half a sample period at 25 Hz. The 300 ms gap shifts
-  // the second pulse by exactly half a period, so only one is observed.
-  assert.deepEqual(sampledPairs(40, 20), { observed: 0, detected: 0 })
+test('a 25 Hz stream sees both 20 ms pulses at only 10 of 40 offsets', () => {
+  assert.deepEqual(sampledPairs(40, 20), { observed: 10, detected: 10 })
 })
 
 test('recognizes both pulses across sampling offsets when each lasts a full period', () => {
@@ -64,11 +62,11 @@ test('ignores a single touch, a rebound and a late second touch', () => {
 })
 
 test('ignores the movement of tapping Start', () => {
-  assert.deepEqual(replay({ 60: tap, 360: tap }), [])
+  assert.deepEqual(replay({ 60: tap, 220: tap }), [])
 })
 
 test('rejects a large impact even between otherwise plausible impulses', () => {
-  assert.deepEqual(replay({ 600: tap, 720: [0, 0, 2100], 900: tap }), [])
+  assert.deepEqual(replay({ 600: tap, 680: [0, 0, 2100], 760: tap }), [])
 })
 
 test('requires a quiet stretch between impulses during continuous motion', () => {
@@ -79,8 +77,8 @@ test('requires a quiet stretch between impulses during continuous motion', () =>
 
 test('ignores echoes after a pair and rearms for the next gesture', () => {
   assert.deepEqual(replay({
-    600: tap, 900: tap, 1000: tap, 1260: tap, 1800: tap, 2100: tap
-  }), [[900, 300], [2100, 300]])
+    600: tap, 760: tap, 940: tap, 1100: tap, 1800: tap, 1960: tap
+  }), [[760, 160], [1960, 160]])
 })
 
 test('never pairs two bursts across a sensor interruption', () => {
@@ -89,4 +87,58 @@ test('never pairs two bursts across a sensor interruption', () => {
   detector.sample(620, ...tap)
   detector.sample(640, 0, 0, 981)
   assert.equal(detector.sample(960, ...tap), 0)
+})
+
+test('accepts 120 and 160 ms readings around 150 ms but rejects echoes and old 300 ms pairs', () => {
+  for (const gap of [120, 160]) {
+    assert.deepEqual(replay({ 600: tap, [600 + gap]: tap }, 40), [[600 + gap, gap]])
+  }
+  for (const gap of [40, 80, 300]) {
+    assert.deepEqual(replay({ 600: tap, [600 + gap]: tap }, 10), [])
+  }
+})
+
+test('a 491 ms pause breaks the pair without restarting the initial warm-up', () => {
+  const d = new Detector()
+  for (let t = 0; t < 501; t += 40) d.sample(t, 0, 0, 981)
+  d.sample(520, ...tap)
+  d.sample(560, 0, 0, 981)
+  d.sample(1051, 0, 0, 981)
+  assert.equal(d.sample(1091, ...tap), 0)
+  for (let t = 1131; t < 1251; t += 40) d.sample(t, 0, 0, 981)
+  assert.equal(d.sample(1251, ...tap), 160)
+  assert.equal(d.longestGap, 491)
+})
+
+test('peak records motion even if all readings are separated by gaps', () => {
+  const d = new Detector()
+  d.sample(0, 0, 0, 981)
+  d.sample(491, 80, 0, 981)
+  assert.equal(d.peakSquared, 6400)
+  assert.equal(d.sample(982, 0, 0, 981), 0)
+})
+
+test('does not estimate a period for unrelated pauses or a single cluster', () => {
+  const d = new Detector()
+  for (const [time, size] of [[0, 12], [491, 3], [960, 12], [1450, 7], [2000, 10]]) {
+    for (let i = 0; i < size; i++) {
+      assert.equal(d.sample(time, i === 3 || i === 7 ? 150 : 0, 0, 981), 0)
+    }
+    assert.equal(d.period, 0)
+  }
+  assert.equal(d.bursts, false)
+})
+
+test('duplicated values in a batch do not become pinches and live timestamps resume', () => {
+  const d = new Detector()
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 12; j++) assert.equal(d.sample(i * 491 + j, i * 150, 0, 981), 0)
+  }
+  assert.equal(d.bursts, true)
+  assert.ok(d.period > 0)
+  for (let t = 2020; t < 2300; t += 10) d.sample(t, 0, 0, 981)
+  assert.equal(d.period, 0)
+  d.sample(2300, ...tap)
+  for (let t = 2310; t < 2450; t += 10) d.sample(t, 0, 0, 981)
+  assert.equal(d.sample(2450, ...tap), 150)
 })

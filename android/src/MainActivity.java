@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
         prompt = text("", 23, WHITE, true);
         prompt.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(body, prompt, 18);
-        add(body, text("Aim for 300 ms between taps.", 16, MUTED, false), 6);
+        add(body, text("Aim for " + Rhythm.TARGET_MS + " ms between taps.", 16, MUTED, false), 6);
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -136,7 +136,7 @@ public final class MainActivity extends Activity {
         number.setText(String.valueOf(Rhythm.TARGET_MS));
         unit.setText("ms target");
         prompt.setText("Tap the circle twice");
-        pad.setContentDescription("Practice a pair of taps, 300 milliseconds apart");
+        pad.setContentDescription("Practice a pair of taps, " + Rhythm.TARGET_MS + " milliseconds apart");
     }
 
     private void tap() {
