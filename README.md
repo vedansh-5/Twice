@@ -1,11 +1,23 @@
 ![Twice. An example of two pinches 120–200 ms apart and one count on an awake watch.](docs/twice.svg)
 
 > [!WARNING]
-> **Experimental. Avoid watch version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. The cause of the restarts is unknown. Version `0.1.6` limits diagnostics to ten seconds in Low mode. Stop testing if the watch restarts.
+> **Experimental. Avoid watch version `0.1.0`.** On an Active 2 Round with firmware `7.26.0.3`, two 30-second Normal trials ended with the Amazfit boot logo followed by the watch face. The cause of the restarts is unknown. Version `0.1.7` limits both trials to ten seconds in Low mode. Stop testing if the watch restarts.
 
 **Twice** is a screen-on double-pinch experiment for the Amazfit Active 2 Round, including the Premium edition. The aim is to count two quick thumb-to-index contacts on the watch hand as one pair. The illustration uses example data.
 
 **Screen-off wake is unsupported.** [Zepp blocks the accelerometer and gyroscope in background services](https://docs.zepp.com/docs/guides/framework/device/app-service/). Twice runs only while the app is open and the display is awake.
+
+## Try the black screen
+
+![Simulated watch screens showing the Black 10s button, a successful pinch and an example battery log.](docs/screens.svg)
+
+1. Open Twice on the watch and tap **Black 10s**. Hold still while the sensor starts.
+2. Once the screen goes black, touch thumb to index twice on the watch hand, **120–200 ms apart**. The first match reveals the time and ends the trial. Tap anywhere on black to cancel.
+3. Open **Logs** to check the outcome, battery readings and time spent black. Use **Older** for earlier trials.
+
+The black screen is a foreground simulation. Warm-up counts toward the ten seconds. Genuine screen-off, closing the page or a stalled sensor ends the black trial. Twice never changes health, activity, workout, wrist-wake or system brightness settings.
+
+**Start 10s** keeps the counter visible. Wait for **Ready** and use **Stop** to finish early. This mode keeps results in memory only.
 
 ## On the phone
 
@@ -22,8 +34,6 @@ The [Android companion](android/) requests no permissions, stores no readings an
 
 ## Trial diagnostics
 
-![Software preview of the starting screen, the gesture guide and example results.](docs/screens.svg)
-
 The illustrations use simulated data. The watch listens for up to ten seconds in Low mode. If no usable reading arrives within two seconds, it registers the listener again once. If there is still no data after four seconds, the run stops. **Stats** distinguishes a silent sensor from invalid readings.
 
 **Hold still** covers warm-up and timing checks. Wait for **Ready** before pinching. **Slow samples** signals sparse delivery. **Sensor paused** means no reading has arrived for over 700 ms. A read error ends the trial on the next timer tick.
@@ -38,7 +48,9 @@ The illustrations use simulated data. The watch listens for up to ten seconds in
 
 **Zero pairs?** With no pulses, no movement passed the first filter. One pulse means the detector saw only one candidate. With two or more, check the spacing and keep the wrist still between contacts.
 
-The watch keeps only the current trial in memory. The software tests cover sensor cleanup on Stop, screen-off, timeout and page exit. The app requests no health data or background access.
+Twice keeps the five most recent black trial summaries in [local storage](https://docs.zepp.com/docs/reference/device-app-api/newAPI/storage/localStorage/). An unfinished record means the end was never saved. The watch requests only accelerometer and app-local storage access. It saves no raw motion or health data.
+
+The [battery sensor](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/Battery/) reports the whole watch's remaining percentage. An unchanged reading can hide a small drain. A drop can include normal watch use. A ten-second trial cannot measure app-only consumption or establish the daily budget.
 
 <details>
 <summary><strong>Build and test locally</strong></summary>
@@ -54,6 +66,16 @@ npm run build
 The build writes a multi-model `.zab` to `dist/`. The app ID is for local testing.
 
 **Repeat the virtual watch trials** with `node --test --test-name-pattern="complete Low" test/page.test.js`. This runs the [watch page](page/index.js) against simulated sensors, timers and widgets. Across 8,232 ten-second trials, the test varies startup time, reaction time, pulse shape and sample rate. Each trial contains three synthetic pairs. No connected device is needed.
+
+**Black trial replay** · `node --test --test-name-pattern="black trials handle" test/page.test.js` checks 2,058 simulated runs with two 50 ms pulses spaced 160 ms apart. Each run must reveal the time once, stop the sensor and release the page timeout.
+
+**Read black trial logs over USB** · Open the Twice device log in [Zepp Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/) and start log collection. Tap **Logs** in Twice on the watch to replay stored summaries. With the Pixel connected and ADB available, run the following command.
+
+```sh
+npm run --silent logs:usb
+```
+
+The [reader](scripts/read-trials.mjs) combines matching `TWICE1` lines by start time. It checks the Zepp process and, when visible, the developer log screen. An empty list means no summaries were accessible. Zepp log forwarding varies by phone build. Saved text can also be piped to `node scripts/read-trials.mjs --stdin`. The reader leaves `displayedDropPoints` null when either reading is missing or no decrease is visible.
 
 **Android** · Use JDK 17, Android SDK Platform 36 and Build Tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME`. The build runs the Java timing tests and signs the local APK with a dedicated debug key outside the repository. Keep the key for updates.
 
@@ -107,7 +129,7 @@ Shorter pulses can fall between readings. Other wrist movements can mimic a pinc
 | Response <100 ms | Film fingers and screen together. At 120 fps, the first visible change must come fewer than 12 frames after the second contact. |
 | Extra drain ≤1 percentage point per day | Alternate comparable 24-hour days with Twice enabled and disabled. Match workouts, display settings and usage. A short trial cannot establish the daily cost. |
 
-The [rated 270 mAh battery](https://us.amazfit.com/products/active-2-round) gives a nominal budget of **2.7 mAh/day**, including any extra display time. Twice never holds a black page open to simulate sleep.
+The [rated 270 mAh battery](https://us.amazfit.com/products/active-2-round) gives a nominal budget of **2.7 mAh/day**, including any extra display time. The black trial uses the same temporary [page timeout](https://docs.zepp.com/docs/reference/device-app-api/newAPI/display/setPageBrightTime/) as the visible trial. Neither mode restarts automatically.
 
 </details>
 
